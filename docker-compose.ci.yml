@@ -1,3 +1,4 @@
+# CI: run the test suite inside the built image (see .github/workflows/docker-compose-test.yml).
 services:
   prestart:
     build:
@@ -11,8 +12,12 @@ services:
       args:
         UV_SYNC_ARGS: "--no-dev --group test"
     command: ["pytest"]
+    # Root is needed to use the host Docker socket (Testcontainers).
+    user: root
     environment:
-      - POSTGRES_SERVER=db
-      - DOCKER_HOST=unix:///var/run/docker.sock
+      POSTGRES_SERVER: db
+      DOCKER_HOST: unix:///var/run/docker.sock
     volumes:
+      - .:/app
+      - /app/.venv # keep the image's virtualenv
       - /var/run/docker.sock:/var/run/docker.sock

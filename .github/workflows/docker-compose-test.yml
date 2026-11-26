@@ -2,20 +2,21 @@ name: Docker Validation
 
 on:
   push:
-    branches:
-      - master
-      - stage
-      - develop
+    branches: [master, stage, develop]
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  docker:
     name: Docker Validation
     runs-on: ubuntu-latest
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -27,34 +28,67 @@ jobs:
           ENVIRONMENT=ci
           PROJECT_NAME=FastAPI Backend Template
           STACK_NAME=fastapi-backend-template-ci
-          API_V1_STR=/api/v1
-          SECRET_KEY=ci-test-secret-key
-          ALGORITHM=HS256
-          ACCESS_TOKEN_EXPIRE_MINUTES=30
-          EMAIL_RESET_TOKEN_EXPIRE_HOURS=48
+          SECRET_KEY=ci-test-secret-key-not-for-production
           SUPER_USER_NAME=CI Admin
           SUPER_USER_EMAIL=admin@example.com
-          SUPER_USER_PASSWORD=admin123
+          SUPER_USER_PASSWORD=admin123-ci
           POSTGRES_SERVER=db
-          POSTGRES_PORT=5432
           POSTGRES_DB=fastapi_template_test
           POSTGRES_USER=postgres
           POSTGRES_PASSWORD=postgres
-          POSTGRES_SSLMODE=prefer
-          PGADMIN_EMAIL=admin@example.com
-          PGADMIN_PASSWORD=admin
+          SMTP_HOST=
           EOF
 
-      - name: Build services
+      # 1. Test suite inside the built image
+      - name: Build test image
         run: docker compose -f docker-compose.yaml -f docker-compose.ci.yml build
 
-      - name: Run tests
+      - name: Run tests in container
         run: docker compose -f docker-compose.yaml -f docker-compose.ci.yml run --rm backend
+
+      - name: Reset
+        if: always()
+        run: docker compose -f docker-compose.yaml -f docker-compose.ci.yml down -v --remove-orphans
+
+      # 2. Production-shaped stack: migrations job, non-root image, Traefik routing
+      - name: Start base stack
+        run: docker compose -f docker-compose.yaml up -d --build --wait --wait-timeout 180
+
+      - name: Smoke test through Traefik
+        run: |
+          set -euo pipefail
+          H="Host: api.fastapi-template.test"
+          # Traefik routes only after its first backend health check passes.
+          for i in $(seq 1 30); do
+            curl -fsS -H "$H" http://localhost/health/live && break
+            sleep 2
+          done
+          curl -fsS -H "$H" http://localhost/health/ready
+          test "$(docker compose -f docker-compose.yaml exec -T backend id -u)" != "0"
+          TOKEN=$(curl -fsS -H "$H" http://localhost/api/v1/login/access-token \
+            -d "username=admin@example.com&password=admin123-ci" | jq -r .access_token)
+          curl -fsS -H "$H" -H "Authorization: Bearer $TOKEN" \
+            http://localhost/api/v1/login/current-user | jq -e '.role == "super"'
+          echo "TOKEN=$TOKEN" >> "$GITHUB_ENV"
+
+      - name: Fuzz the API for server errors (Schemathesis)
+        run: |
+          # Runs inside the Compose network and talks to the API container directly.
+          docker run --rm --network "fastapi-backend-template-ci_default" \
+            schemathesis/schemathesis:4.34.2 run http://backend:8000/openapi.json \
+            -H "Authorization: Bearer ${TOKEN}" \
+            --checks not_a_server_error \
+            --max-examples 25 \
+            --exclude-path /api/v1/admin/dashboard/error-test \
+            --exclude-path /api/v1/login/logout \
+            --exclude-path /api/v1/users/password \
+            --exclude-path /api/v1/users/me \
+            --exclude-path-regex '/api/v1/users/\{id\}'
 
       - name: Show container logs on failure
         if: failure()
-        run: docker compose -f docker-compose.yaml -f docker-compose.ci.yml logs
+        run: docker compose -f docker-compose.yaml logs
 
       - name: Stop services
         if: always()
-        run: docker compose -f docker-compose.yaml -f docker-compose.ci.yml down -v --remove-orphans
+        run: docker compose -f docker-compose.yaml down -v --remove-orphans

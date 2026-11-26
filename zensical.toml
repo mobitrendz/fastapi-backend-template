@@ -61,6 +61,14 @@ nav = [
   { "AI-Driven Development" = "ai-development.md" },
   { "Development" = "development.md" },
   { "Deployment" = "deployment.md" },
+  { "Operations" = "operations.md", icon = "lucide/life-buoy" },
+  { "Decisions (ADRs)" = [
+    "adr/index.md",
+    "adr/0001-stateless-jwt-with-token-versioning.md",
+    "adr/0002-problem-details-errors.md",
+    "adr/0003-migrations-as-a-deploy-job.md",
+    "adr/0004-rbac-policy-in-service-layer.md",
+  ] },
   { "Contributing" = "contributing.md", icon = "lucide/git-pull-request" },
 ]
 

@@ -1,9 +1,6 @@
+# Production routes: the API only. The Traefik dashboard is never exposed here.
 http:
   routers:
-    traefik:
-      rule: "Host(`traefik.fastapi-template.test`)"
-      service: api@internal
-
     backend:
       rule: "Host(`api.fastapi-template.test`)"
       service: backend
@@ -11,5 +8,9 @@ http:
   services:
     backend:
       loadBalancer:
+        healthCheck:
+          path: /health/ready
+          interval: 10s
+          timeout: 3s
         servers:
           - url: "http://backend:8000"

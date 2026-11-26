@@ -164,20 +164,6 @@
         "title": "DashboardReport",
         "type": "object"
       },
-      "ErrorDetail": {
-        "properties": {
-          "detail": {
-            "description": "A specific error message suitable for UI display",
-            "title": "Detail",
-            "type": "string"
-          }
-        },
-        "required": [
-          "detail"
-        ],
-        "title": "ErrorDetail",
-        "type": "object"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -189,6 +175,26 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthStatus": {
+        "properties": {
+          "checks": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Checks",
+            "type": "object"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "HealthStatus",
         "type": "object"
       },
       "HotEndpoint": {
@@ -226,6 +232,26 @@
           "message"
         ],
         "title": "Message",
+        "type": "object"
+      },
+      "NewPassword": {
+        "properties": {
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "NewPassword",
         "type": "object"
       },
       "Page_UserActivityPublic_": {
@@ -347,6 +373,89 @@
           "created_at"
         ],
         "title": "PasswordHistoryPublic",
+        "type": "object"
+      },
+      "PasswordRecoveryRequest": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "PasswordRecoveryRequest",
+        "type": "object"
+      },
+      "ProblemDetail": {
+        "description": "RFC 9457 error response (media type ``application/problem+json``).",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            ],
+            "description": "Explanation for UI display. For 422 errors, the list of field errors.",
+            "title": "Detail"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Request path",
+            "title": "Instance"
+          },
+          "status": {
+            "description": "HTTP status code",
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short summary of the problem type",
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "default": "about:blank",
+            "description": "URI identifying the problem type",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "status",
+          "detail"
+        ],
+        "title": "ProblemDetail",
+        "type": "object"
+      },
+      "RefreshTokenRequest": {
+        "properties": {
+          "refresh_token": {
+            "title": "Refresh Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refresh_token"
+        ],
+        "title": "RefreshTokenRequest",
         "type": "object"
       },
       "ServerMetrics": {
@@ -579,6 +688,18 @@
             "title": "Title",
             "type": "string"
           },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
           "user_id": {
             "format": "uuid",
             "title": "User Id",
@@ -700,6 +821,29 @@
           "access_token": {
             "title": "Access Token",
             "type": "string"
+          },
+          "expires_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Access token lifetime in seconds",
+            "title": "Expires In"
+          },
+          "refresh_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Token"
           },
           "token_type": {
             "default": "bearer",
@@ -861,6 +1005,7 @@
         "type": "object"
       },
       "UserCreate": {
+        "description": "Used by SUPER/ADMIN to create users.",
         "properties": {
           "email": {
             "format": "email",
@@ -948,6 +1093,18 @@
           "role": {
             "$ref": "#/components/schemas/UserRole",
             "default": "user"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
           }
         },
         "required": [
@@ -958,6 +1115,7 @@
         "type": "object"
       },
       "UserRegister": {
+        "description": "Public self-registration (always creates a USER).",
         "properties": {
           "email": {
             "format": "email",
@@ -1024,6 +1182,7 @@
         "type": "object"
       },
       "UserUpdate": {
+        "description": "Administrative update (SUPER/ADMIN); role changes are SUPER-only.",
         "properties": {
           "email": {
             "anyOf": [
@@ -1073,6 +1232,38 @@
           }
         },
         "title": "UserUpdate",
+        "type": "object"
+      },
+      "UserUpdateMe": {
+        "description": "Fields a user may change on their own profile.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "format": "email",
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          }
+        },
+        "title": "UserUpdateMe",
         "type": "object"
       },
       "ValidationError": {
@@ -1130,69 +1321,44 @@
   },
   "info": {
     "title": "FastAPI Backend Template",
-    "version": "0.1.0"
+    "version": "0.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/v1/": {
-      "get": {
-        "operationId": "get_welcome_message_api_v1__get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Get Welcome Message Api V1  Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "Not Found"
-          }
-        },
-        "summary": "Get Welcome Message",
-        "tags": [
-          "Welcome"
-        ]
-      }
-    },
     "/api/v1/activities/": {
       "get": {
         "description": "Retrieve all system-wide activities (SUPER users only).",
         "operationId": "read_all_activities_api_v1_activities__get",
+        "parameters": [
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Page number",
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -1208,19 +1374,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1228,11 +1407,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             },
-            "description": "Not Found"
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -1265,19 +1455,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1285,9 +1488,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           }
@@ -1305,7 +1509,7 @@
     },
     "/api/v1/admin/dashboard/error-test": {
       "get": {
-        "description": "Deliberately trigger an error to test the global exception handler (SUPER users only).",
+        "description": "Raise an unhandled error to verify error logging and alerting (SUPER only).",
         "operationId": "trigger_error_api_v1_admin_dashboard_error_test_get",
         "responses": {
           "200": {
@@ -1320,19 +1524,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1340,9 +1557,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           }
@@ -1360,7 +1578,7 @@
     },
     "/api/v1/admin/dashboard/logs": {
       "get": {
-        "description": "Retrieve recent system error logs (SUPER users only).",
+        "description": "Recent system error logs (SUPER only).",
         "operationId": "read_system_logs_api_v1_admin_dashboard_logs_get",
         "parameters": [
           {
@@ -1369,6 +1587,8 @@
             "required": false,
             "schema": {
               "default": 50,
+              "maximum": 500,
+              "minimum": 1,
               "title": "Limit",
               "type": "integer"
             }
@@ -1405,19 +1625,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1425,9 +1658,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -1455,7 +1689,7 @@
     },
     "/api/v1/admin/dashboard/stats": {
       "get": {
-        "description": "Retrieve user activity metrics and trends (SUPER and ADMIN users only).\nFilters out activities from non-regular users.",
+        "description": "Regular-user activity metrics and trends (SUPER and ADMIN).",
         "operationId": "read_admin_dashboard_stats_api_v1_admin_dashboard_stats_get",
         "responses": {
           "200": {
@@ -1472,19 +1706,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1492,9 +1739,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           }
@@ -1510,19 +1758,28 @@
         ]
       }
     },
-    "/api/v1/checkDBConnection": {
-      "get": {
-        "operationId": "check_database_connection_api_v1_checkDBConnection_get",
+    "/api/v1/admin/dashboard/test-email": {
+      "post": {
+        "description": "Send a test email to verify SMTP settings (SUPER only).",
+        "operationId": "send_test_email_api_v1_admin_dashboard_test_email_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "email_to",
+            "required": true,
+            "schema": {
+              "format": "email",
+              "title": "Email To",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Check Database Connection Api V1 Checkdbconnection Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Message"
                 }
               }
             },
@@ -1532,19 +1789,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1552,16 +1822,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             },
-            "description": "Not Found"
+            "description": "Validation Error"
           }
         },
-        "summary": "Check Database Connection",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Send Test Email",
         "tags": [
-          "Welcome"
+          "Admin Dashboard"
         ]
       }
     },
@@ -1584,19 +1870,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1604,9 +1903,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           }
@@ -1622,64 +1922,9 @@
         ]
       }
     },
-    "/api/v1/getEnvironment": {
-      "get": {
-        "operationId": "get_env_settings_api_v1_getEnvironment_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Get Env Settings Api V1 Getenvironment Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "Not Found"
-          }
-        },
-        "summary": "Get Env Settings",
-        "tags": [
-          "Welcome"
-        ]
-      }
-    },
     "/api/v1/login/access-token": {
       "post": {
-        "description": "OAuth2 compatible token login, get an access token for future requests",
+        "description": "OAuth2 password flow. Returns an access token and a refresh token.",
         "operationId": "login_access_token_api_v1_login_access_token_post",
         "requestBody": {
           "content": {
@@ -1706,19 +1951,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1726,9 +1984,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -1767,19 +2026,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1787,9 +2059,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           }
@@ -1805,20 +2078,10 @@
         ]
       }
     },
-    "/api/v1/login/password-recovery/{email}": {
+    "/api/v1/login/logout": {
       "post": {
-        "operationId": "recover_password_api_v1_login_password_recovery__email__post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "email",
-            "required": true,
-            "schema": {
-              "title": "Email",
-              "type": "string"
-            }
-          }
-        ],
+        "description": "Revoke all access and refresh tokens of the current user (all devices).",
+        "operationId": "logout_api_v1_login_logout_post",
         "responses": {
           "200": {
             "content": {
@@ -1834,19 +2097,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1854,9 +2130,91 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Logout",
+        "tags": [
+          "Login"
+        ]
+      }
+    },
+    "/api/v1/login/password-recovery": {
+      "post": {
+        "description": "Email a password-reset link. The response never reveals whether the\naddress is registered.",
+        "operationId": "recover_password_api_v1_login_password_recovery_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRecoveryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
                 }
               }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -1877,19 +2235,26 @@
         ]
       }
     },
-    "/api/v1/login/secure-data": {
-      "get": {
-        "operationId": "read_secure_api_v1_login_secure_data_get",
+    "/api/v1/login/refresh-token": {
+      "post": {
+        "description": "Exchange a valid refresh token for a new access/refresh token pair.",
+        "operationId": "refresh_access_token_api_v1_login_refresh_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Read Secure Api V1 Login Secure Data Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Token"
                 }
               }
             },
@@ -1899,19 +2264,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1919,19 +2297,111 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             },
-            "description": "Not Found"
+            "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
+        "summary": "Refresh Access Token",
+        "tags": [
+          "Login"
+        ]
+      }
+    },
+    "/api/v1/login/reset-password": {
+      "post": {
+        "description": "Set a new password using the token from the recovery email. The token is\nsingle-use, and every existing session is signed out.",
+        "operationId": "reset_password_api_v1_login_reset_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
-        ],
-        "summary": "Read Secure",
+        },
+        "summary": "Reset Password",
         "tags": [
           "Login"
         ]
@@ -1939,7 +2409,7 @@
     },
     "/api/v1/login/signup": {
       "post": {
-        "description": "Public signup endpoint for new users.",
+        "description": "Public self-registration. New accounts always get the USER role.",
         "operationId": "register_user_api_v1_login_signup_post",
         "requestBody": {
           "content": {
@@ -1952,7 +2422,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1966,19 +2436,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -1986,9 +2469,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -2011,7 +2495,34 @@
     },
     "/api/v1/todos/": {
       "get": {
+        "description": "List visible todos, newest first. ``count`` is the total, not the page size.\n\nSUPER sees all todos, ADMIN sees their own and regular users' todos,\nUSER sees only their own.",
         "operationId": "read_todos_api_v1_todos__get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "skip",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Skip",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2027,19 +2538,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2047,11 +2571,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             },
-            "description": "Not Found"
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -2077,7 +2612,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2091,19 +2626,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2111,9 +2659,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -2169,19 +2718,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2189,9 +2751,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -2245,19 +2808,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2265,9 +2841,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -2331,19 +2908,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2351,9 +2941,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -2381,7 +2972,56 @@
     },
     "/api/v1/users/": {
       "get": {
+        "description": "List users. ADMINs do not see SUPER users.",
         "operationId": "read_users_api_v1_users__get",
+        "parameters": [
+          {
+            "description": "Exact (case-insensitive) match",
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact (case-insensitive) match",
+              "title": "Email"
+            }
+          },
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Page number",
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2397,19 +3037,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2417,11 +3070,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             },
-            "description": "Not Found"
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -2435,6 +3099,7 @@
         ]
       },
       "post": {
+        "description": "Create a user (SUPER: any role; ADMIN: regular users only).",
         "operationId": "create_user_api_v1_users__post",
         "requestBody": {
           "content": {
@@ -2447,7 +3112,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2461,19 +3126,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2481,9 +3159,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -2509,20 +3188,9 @@
         ]
       }
     },
-    "/api/v1/users/byEmail/{email}": {
+    "/api/v1/users/me": {
       "get": {
-        "operationId": "read_user_by_email_api_v1_users_byEmail__email__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "email",
-            "required": true,
-            "schema": {
-              "title": "Email",
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "read_me_api_v1_users_me_get",
         "responses": {
           "200": {
             "content": {
@@ -2538,19 +3206,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2558,21 +3239,12 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -2580,27 +3252,23 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Read User By Email",
+        "summary": "Read Me",
         "tags": [
           "Users"
         ]
-      }
-    },
-    "/api/v1/users/byID/{id}": {
-      "get": {
-        "operationId": "read_user_by_id_api_v1_users_byID__id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Id",
-              "type": "string"
+      },
+      "patch": {
+        "operationId": "update_me_api_v1_users_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdateMe"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -2616,19 +3284,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2636,9 +3317,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -2658,7 +3340,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Read User By Id",
+        "summary": "Update Me",
         "tags": [
           "Users"
         ]
@@ -2666,7 +3348,7 @@
     },
     "/api/v1/users/me/password-history": {
       "get": {
-        "description": "Retrieve the last 5 password changes for the authenticated user.",
+        "description": "The last 5 password changes of the current user (timestamps only).",
         "operationId": "read_password_history_api_v1_users_me_password_history_get",
         "responses": {
           "200": {
@@ -2683,19 +3365,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2703,9 +3398,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           }
@@ -2723,6 +3419,7 @@
     },
     "/api/v1/users/password": {
       "patch": {
+        "description": "Change the current user's password. Signs out every session, so the\nclient must log in again.",
         "operationId": "update_password_api_v1_users_password_patch",
         "requestBody": {
           "content": {
@@ -2749,19 +3446,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2769,9 +3479,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -2827,19 +3538,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2847,9 +3571,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -2870,6 +3595,96 @@
           }
         ],
         "summary": "Delete User",
+        "tags": [
+          "Users"
+        ]
+      },
+      "get": {
+        "operationId": "read_user_by_id_api_v1_users__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read User By Id",
         "tags": [
           "Users"
         ]
@@ -2913,19 +3728,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -2933,9 +3761,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
@@ -2961,95 +3790,16 @@
         ]
       }
     },
-    "/api/v1/{user_name}": {
-      "get": {
-        "operationId": "get_custom_welcome_message_api_v1__user_name__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "user_name",
-            "required": true,
-            "schema": {
-              "title": "User Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Get Custom Welcome Message Api V1  User Name  Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Custom Welcome Message",
-        "tags": [
-          "Welcome"
-        ]
-      }
-    },
     "/health": {
       "get": {
-        "operationId": "health_health_get",
+        "description": "The process is up and serving requests. Does not check dependencies.",
+        "operationId": "liveness_health_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Health Health Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HealthStatus"
                 }
               }
             },
@@ -3059,19 +3809,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -3079,28 +3842,31 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           }
         },
-        "summary": "Health",
+        "summary": "Liveness",
         "tags": [
           "Health Check"
         ]
       }
     },
-    "/metrics": {
+    "/health/live": {
       "get": {
-        "description": "Endpoint that serves Prometheus metrics.",
-        "operationId": "metrics_metrics_get",
+        "description": "The process is up and serving requests. Does not check dependencies.",
+        "operationId": "liveness_health_live_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
               }
             },
             "description": "Successful Response"
@@ -3109,19 +3875,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -3129,37 +3908,30 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           }
         },
-        "summary": "Metrics"
+        "summary": "Liveness",
+        "tags": [
+          "Health Check"
+        ]
       }
     },
-    "/test-email/": {
-      "post": {
-        "operationId": "test_email_test_email__post",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "email_to",
-            "required": true,
-            "schema": {
-              "format": "email",
-              "title": "Email To",
-              "type": "string"
-            }
-          }
-        ],
+    "/health/ready": {
+      "get": {
+        "description": "Dependencies (database) are reachable; safe to receive traffic.",
+        "operationId": "readiness_health_ready_get",
         "responses": {
-          "201": {
+          "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Message"
+                  "$ref": "#/components/schemas/HealthStatus"
                 }
               }
             },
@@ -3169,19 +3941,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Forbidden"
           },
@@ -3189,26 +3974,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
-              }
+              },
+              "application/problem+json": {}
             },
             "description": "Not Found"
           },
-          "422": {
+          "503": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/HealthStatus"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "A dependency is down"
           }
         },
-        "summary": "Test Email",
+        "summary": "Readiness",
         "tags": [
-          "Test email"
+          "Health Check"
         ]
       }
     }

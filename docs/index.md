@@ -18,9 +18,10 @@ Welcome to the **FastAPI Backend Template** documentation. This project is a pro
 *   **Enterprise Security**: OAuth2 with JWT, Argon2 password hashing, and granular **RBAC** (Super User, Admin, User).
 *   **Contract-First Workflow**: Automated OpenAPI schema generation and drift detection.
 *   **System Observability**: Integrated **System Error Logging** in the Super User dashboard.
-*   **Observability**: Structured JSON logging with Structlog and Prometheus metrics.
+*   **Observability**: Structured JSON logging with request IDs, Prometheus metrics, OpenTelemetry tracing and Sentry.
+*   **Security**: Refresh tokens with revocation, account lockout, password history and reset, RFC 9457 errors, security headers.
 *   **Local Reverse Proxy**: Traefik routes local services through stable `.test` domains.
-*   **Email Testing**: Integrated **MailCatcher** for capturing and inspecting outgoing emails locally.
+*   **Email Testing**: Integrated **Mailpit** for capturing and inspecting outgoing emails locally.
 *   **Automated Quality**: Fast linting, formatting, and type-checking powered by **Ruff**, **Mypy**, and **Prek**.
 *   **Modern Tooling**: Powered by [uv](https://astral.sh) for dependency management.
 *   **AI-Optimized**: Native support for **Gemini CLI** autonomous engineering.
@@ -35,12 +36,13 @@ fastapi-backend-template/
 │   │   └── v1/                    # API Versioning
 │   │       ├── endpoints/         # Individual route handlers (e.g., users.py)
 │   │       └── router.py          # Main router merging all v1 endpoints
-│   ├── core/                      # Global configuration and security (JWT, Auth)
+│   ├── core/                      # Config, security (JWT), errors, email, logging, telemetry
 │   ├── crud/                      # Reusable database CRUD operations
-│   ├── db/                        # Connection engine, session, and seed data
+│   ├── db/                        # Engine/session, seed data, retention job
 │   ├── email-templates/           # MJML/HTML templates for system emails
 │   ├── models/                    # SQLModels, Tables, and DTOs (Data Transfer Objects)
-│   ├── services/                  # Complex business logic and external integrations
+│   ├── middleware/                # Request context (request ID, headers) & activity log
+│   ├── services/                  # Business logic and RBAC policy (auth, users, dashboards)
 │   └── main.py                    # FastAPI application initialization
 ├── alembic/                       # Database migrations and environment setup
 ├── docs/                          # Zensical documentation source (Markdown)
@@ -48,14 +50,13 @@ fastapi-backend-template/
 ├── scripts/                       # Shell scripts for deployment and startup
 ├── traefik/                       # Traefik file-provider route configuration
 ├── tests/                         # Pytest suite for unit and integration testing
-├── .env                           # Environment variables (Internal)
 ├── .env.example                   # Template for environment variables
 ├── .pre-commit-config.yaml        # Prek/Pre-commit hook configuration
 ├── alembic.ini                    # Alembic configuration
 ├── docker-compose.override.yml    # Container Orchestration Manifest for dev env
-├── docker-compose.yaml            # Container Orchestration Manifest
+├── docker-compose.yaml            # Production-shaped base stack
 ├── Dockerfile                     # Multi-stage, non-root Production Build
-├── GEMINI.md                      # AI mandates and architectural context
+├── AGENTS.md                      # Rules for AI coding assistants (GEMINI.md points here)
 ├── pyproject.toml                 # Dependency management (uv)
 ├── uv.lock                        # Deterministic dependency lock file
 ├── zensical.toml                  # Zensical documentation configuration
@@ -65,7 +66,7 @@ fastapi-backend-template/
 
 ## 🤖 AI-Driven Development
 
-This project is engineered for **Gemini CLI**, enabling autonomous refactoring, research, and implementation. By leveraging `GEMINI.md` mandates, the AI ensures all changes adhere to local architectural standards.
+The repository ships an `AGENTS.md` with the architectural rules for AI coding assistants (Gemini CLI, Google Antigravity, Claude Code and others), so AI-made changes follow the same standards as human ones.
 
 ## 🚀 Quick Start
 

@@ -1,13 +1,13 @@
-name: 🚀 Contract Integrity
+name: Contract Integrity
 
 on:
   push:
-    branches:
-      - master
-      - stage
-      - develop
+    branches: [master, stage, develop]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   contract-drift-check:
@@ -15,63 +15,35 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FRONTEND_HOST: http://localhost:5173
-      ENVIRONMENT: local
+      ENVIRONMENT: ci
       PROJECT_NAME: "FastAPI Backend Template"
       STACK_NAME: fastapi-backend-template
-      API_V1_STR: /api/v1
-      SECRET_KEY: changethis
-      ALGORITHM: HS256
-      ACCESS_TOKEN_EXPIRE_MINUTES: 30
-      EMAIL_RESET_TOKEN_EXPIRE_HOURS: 48
+      SECRET_KEY: ci-test-secret-key-not-for-production
       SUPER_USER_NAME: Admin
       SUPER_USER_EMAIL: admin@example.com
       SUPER_USER_PASSWORD: changethis
       POSTGRES_SERVER: localhost
-      POSTGRES_PORT: 5432
       POSTGRES_DB: fastapi_template_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: changethis
-      POSTGRES_SSLMODE: prefer
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - name: 📦 Install uv
-        uses: astral-sh/setup-uv@v4
+      - uses: astral-sh/setup-uv@v8.0.0
         with:
           enable-cache: true
 
-      - name: 🐍 Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --frozen --no-dev
 
-      - name: 🛠️ Install Dependencies
-        run: uv sync --frozen
+      - name: Generate current OpenAPI schema
+        run: uv run --no-dev python scripts/export-openapi.py openapi_current.json
 
-      - name: 📄 Generate Current OpenAPI Schema
+      - name: Verify schema matches committed openapi.json
         run: |
-          uv run python -c "
-          import json
-          from app.main import app
-          with open('openapi_current.json', 'w') as f:
-              json.dump(app.openapi(), f, indent=2, sort_keys=True)
-              f.write('\n')
-          "
-
-      - name: 🔍 Verify Schema Integrity
-        run: |
-          if [ -f "openapi.json" ]; then
-            if ! diff -q openapi.json openapi_current.json > /dev/null; then
-              echo "❌ ERROR: OpenAPI schema has drifted from the committed 'openapi.json'."
-              echo "Please run 'uv run python -c \"import json; from app.main import app; print(json.dumps(app.openapi(), indent=2))\" > openapi.json' locally and commit the changes."
-              diff -u openapi.json openapi_current.json
-              exit 1
-            else
-              echo "✅ OpenAPI schema is up to date."
-            fi
+          if diff -u openapi.json openapi_current.json; then
+            echo "✅ OpenAPI schema is up to date."
           else
-            echo "⚠️ openapi.json not found in root. Generating it now..."
-            mv openapi_current.json openapi.json
-            echo "Please commit the newly created 'openapi.json'."
+            echo "::error::OpenAPI schema drifted. Run 'uv run python scripts/export-openapi.py openapi.json' and commit the result."
             exit 1
           fi

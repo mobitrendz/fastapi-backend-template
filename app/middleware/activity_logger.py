@@ -1,47 +1,64 @@
+"""Audit trail: one ``user_activity`` row per API request.
+
+Pure ASGI middleware. The row is written *after* the response has been sent,
+so it does not add latency for the client, and failures never affect the
+request. Probe, metrics and documentation endpoints are not recorded.
+"""
+
 import structlog
-from fastapi import Request, Response
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.crud.activity import create_activity
 from app.db import database
-from app.models.user import User
 
 logger = structlog.get_logger(__name__)
 
+EXCLUDED_PREFIXES = ("/health", "/metrics", "/docs", "/redoc", "/openapi.json")
 
-class ActivityLoggerMiddleware(BaseHTTPMiddleware):
-    async def dispatch(
-        self, request: Request, call_next: RequestResponseEndpoint
-    ) -> Response:
-        # Process the request
-        response = await call_next(request)
 
-        # Log activity asynchronously after response is ready
+class ActivityLoggerMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] != "http"
+            or scope["method"] == "OPTIONS"
+            or scope["path"].startswith(EXCLUDED_PREFIXES)
+        ):
+            await self.app(scope, receive, send)
+            return
+
+        state = scope.setdefault("state", {})
+        status_code = 500
+
+        async def send_wrapper(message: Message) -> None:
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = message["status"]
+            await send(message)
+
         try:
-            # Extract details
-            method = request.method
-            path = request.url.path
-            status_code = response.status_code
-            ip_address = request.client.host if request.client else None
-            user_agent = request.headers.get("user-agent")
+            await self.app(scope, receive, send_wrapper)
+        finally:
+            await self._record(scope, state, status_code)
 
-            # Check for user in request state (set by get_current_user dependency)
-            user: User | None = getattr(request.state, "user", None)
-            user_id = user.id if user else None
-
-            # Create a new session for logging to avoid conflicts with request session
+    @staticmethod
+    async def _record(scope: Scope, state: dict[str, object], status_code: int) -> None:
+        try:
+            headers = dict(scope["headers"])
+            user = state.get("user")
+            client = scope.get("client")
             async with database.async_session_maker() as session:
                 await create_activity(
                     session=session,
-                    user_id=user_id,
-                    method=method,
-                    path=path,
+                    user_id=getattr(user, "id", None),
+                    method=scope["method"],
+                    path=scope["path"][:255],
                     status_code=status_code,
-                    ip_address=ip_address,
-                    user_agent=user_agent,
+                    ip_address=client[0] if client else None,
+                    user_agent=headers.get(b"user-agent", b"").decode("latin-1")[:1000]
+                    or None,
                 )
         except Exception as e:
-            # We don't want activity logging to break the main request
             logger.error("Failed to log user activity", error=str(e))
-
-        return response

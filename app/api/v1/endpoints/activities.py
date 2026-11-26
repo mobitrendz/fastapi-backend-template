@@ -1,5 +1,4 @@
 from fastapi import APIRouter
-from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlmodel import apaginate
 from sqlmodel import select
 
@@ -7,6 +6,7 @@ from app.api.deps import AllowSuper, CurrentUser
 from app.crud import activity as activity_crud
 from app.db.database import SessionDependency
 from app.models.activity import UserActivitiesPublic, UserActivity, UserActivityPublic
+from app.models.pagination import Page
 
 router = APIRouter()
 

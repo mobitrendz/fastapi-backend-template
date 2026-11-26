@@ -4,68 +4,72 @@ icon: lucide/boxes
 
 # Architecture
 
-The project follows a **Layered Modular Architecture** designed for scalability, maintainability, and clear separation of concerns.
+The project follows a **Layered Modular Architecture**: each layer depends only on the layers below it.
 
 ## 🏗️ Layered Structure
 
 ```mermaid
 graph TD
+    MW[Middleware: request context, CORS, GZip, activity log] --> API
     API[API Layer - app/api] --> Services[Service Layer - app/services]
+    API --> CRUD
     Services --> CRUD[CRUD Layer - app/crud]
-    CRUD --> DB[(Database)]
-    Services --> Email[Email Service / MailCatcher]
+    CRUD --> DB[(PostgreSQL 18)]
+    API -. BackgroundTasks .-> Email[app/core/email → SMTP / Mailpit]
 
     subgraph Core[Core Layer - app/core]
-        Config[Config]
-        Security[Security]
-        Logger[Logger]
-        Limiter[Limiter]
+        Config[config]
+        Security[security]
+        Exceptions[exceptions]
+        Logger[logger]
+        Telemetry[telemetry]
+        Limiter[limiter]
     end
 
     API -.-> Core
     Services -.-> Core
     CRUD -.-> Core
-
-    Models[Model Layer - app/models] -.-> API
-    Models -.-> Services
-    Models -.-> CRUD
 ```
 
-### 1. API Layer (`app/api/v1`)
-- **Responsibility**: Request handling, routing, and response serialization.
-- **Role**: Validates incoming data using Pydantic schemas and delegates business logic to the Service or CRUD layers.
+| Layer | Responsibility | Rules |
+| :--- | :--- | :--- |
+| **API** (`app/api`) | Routing, request validation, auth dependencies (`deps.py`), response models | Thin. No business rules; never builds SQL beyond simple pagination. |
+| **Service** (`app/services`) | Business logic and policy: `auth.py` (login, lockout, tokens, password flows), `users.py` (RBAC policy), dashboards | Raises **domain exceptions** (`app.core.exceptions`), never `HTTPException`. |
+| **CRUD** (`app/crud`) | Atomic database operations | No authorization, no HTTP. |
+| **Model** (`app/models`) | SQLModel tables and DTOs (Create / Update / Public) | `app/models/__init__.py` registers every table for Alembic. |
+| **Core** (`app/core`) | Settings, security, error format, logging, tracing, rate limits | No imports from the layers above. |
 
-### 2. Service Layer (`app/services`)
-- **Responsibility**: Complex business logic orchestration.
-- **Role**: Coordinates multiple CRUD operations, interacts with external APIs, and manages MJML email template rendering.
+## ❗ Error Handling
 
-### 3. CRUD Layer (`app/crud`)
-- **Responsibility**: Atomic, reusable database operations.
-- **Role**: Direct interaction with the database using **SQLModel** and **SQLAlchemy** (Async-native).
+Services raise `AppError` subclasses (`BadRequestError`, `AuthenticationError`, `PermissionDeniedError`, `NotFoundError`, `ConflictError`, `LockedError`). `app/core/exceptions.py` turns them, along with HTTP and validation errors, into [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) responses:
 
-### 4. Model Layer (`app/models`)
-- **Responsibility**: Unified data definitions.
-- **Role**: Defines `SQLModel` classes that serve as both database tables and Pydantic schemas (Read/Create/Update DTOs).
+```json
+{"type": "about:blank", "title": "Not Found", "status": 404, "detail": "User not found", "instance": "/api/v1/users/…"}
+```
 
-### 5. Core Layer (`app/core`)
-- **Responsibility**: Cross-cutting concerns and global configuration.
-- **Components**:
-    - **Config**: Environment variable management via Pydantic Settings.
-    - **Security**: JWT token handling, Argon2 password hashing, and authentication logic.
-    - **Logger**: Centralized structured logging (Structlog + Rich).
-    - **Limiter**: API rate limiting configuration (SlowAPI).
+For `422` responses, `detail` is the list of field errors. Unhandled exceptions return a generic `500` and are written to the `system_log` table with the stack trace and request ID.
 
-## 🛡️ Observability & Resilience
-- **Structured Logging**: `Structlog` provides unified JSON-formatted logs.
-- **Error Tracking**: `Sentry SDK` captures and alerts on unhandled exceptions via native FastAPI integration.
-- **Monitoring**: `Prometheus` metrics exposed at `/metrics` for real-time performance tracking.
-- **Retry Logic**: `Tenacity` handles transient service failures.
+## 🔁 Request Lifecycle
 
-## 🗄️ Database & Migrations
-- **Database**: PostgreSQL 18.
-- **Migrations**: **Alembic** for versioned schema management.
+1. **RequestContextMiddleware** assigns or propagates `X-Request-ID`, binds it (and later `user_id` / `trace_id`) to every log line, and adds security headers (CSP, `nosniff`, `X-Frame-Options`, HSTS outside local).
+2. **TrustedHost / GZip / CORS** run when configured.
+3. **ActivityLoggerMiddleware** records one `user_activity` row *after* the response is sent. Probe, metrics and docs paths are skipped.
+4. **Route + dependencies** authenticate the token (type, signature, `iss`/`aud`, `token_version`) and check the role.
 
-## 🔐 Security
-- **Authentication**: OAuth2/JWT with HS256.
-- **Hashing**: Argon2.
-- **Security Linting**: `Bandit` runs on every commit via Prek.
+All middleware is pure ASGI (no `BaseHTTPMiddleware`).
+
+## 🛡️ Observability
+
+- **Logs:** Structlog JSON outside `local` (console renderer locally). Uvicorn and library logs share the same pipeline. Every line carries `request_id`.
+- **Metrics:** Prometheus at `/metrics` (not in the OpenAPI schema).
+- **Tracing:** OpenTelemetry for FastAPI and SQLAlchemy, enabled by `OTEL_EXPORTER_OTLP_ENDPOINT`.
+- **Errors:** Sentry (opt-in via `SENTRY_DSN`) with configurable sampling and no PII.
+- **Probes:** `/health/live` (process) and `/health/ready` (database).
+
+## 🗄️ Data
+
+- PostgreSQL 18 via async SQLAlchemy and `psycopg` 3, with a pooled engine, statement timeout and `application_name`.
+- Alembic migrations are the only way the schema changes. The test suite runs every migration and fails on model/migration drift.
+- Audit tables (`user_activity`, `system_log`) are pruned by `python -m app.db.maintenance` (`AUDIT_RETENTION_DAYS`).
+
+See [ADRs](adr/index.md) for the reasoning behind the main decisions.

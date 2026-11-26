@@ -17,7 +17,7 @@ The Gemini CLI is an AI-powered autonomous agent designed for rapid, surgical en
 
 ### Core Benefits:
 - **Autonomous Engineering**: Use the CLI to research the codebase, plan complex changes, and execute focused edits.
-- **Context Awareness**: Leverages repository guidance (such as `GEMINI.md`), existing code patterns, and test suites to ensure changes adhere to project standards.
+- **Context Awareness**: Leverages repository guidance (`AGENTS.md`, imported by `GEMINI.md`), existing code patterns, and test suites to ensure changes adhere to project standards.
 - **Automated Validation**: Integrated workflows for running tests and linters immediately after any AI-initiated modification.
 
 ### Getting Started with Gemini CLI
@@ -34,5 +34,5 @@ gemini --sandbox seatbelt
 > "Add a new CRUD endpoint for 'Products' following the existing user pattern"
 ```
 
-## 🧠 Architectural Mandates (`GEMINI.md`)
-Always refer to `GEMINI.md` in the project root. This file contains the foundational mandates that guide AI assistants in maintaining the project's architectural integrity, security, and coding standards.
+## 🧠 Architectural Mandates (`AGENTS.md`)
+`AGENTS.md` in the project root holds the rules every AI assistant (and every human) follows: layering, migrations, DTOs, error handling, security conventions and the definition of done. `GEMINI.md` imports it for Gemini CLI, and most other assistants read `AGENTS.md` directly.

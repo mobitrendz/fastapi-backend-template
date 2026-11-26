@@ -28,6 +28,7 @@ This document provides a comprehensive overview of the technologies, tools, and 
 - 🪵 **Structlog** — High-performance structured logging for deep system visibility.
 - 📈 **Prometheus** — Real-time metrics instrumentation for monitoring system health.
 - 🎯 **Sentry SDK** — Proactive error tracking and performance monitoring with native FastAPI integration.
+- 🔭 **OpenTelemetry** — Distributed tracing for requests and SQL queries, exported over OTLP.
 - ✨ **Rich** — Beautiful console formatting and traceback visualization for local development.
 - 🔄 **Tenacity** — Sophisticated retry logic for handling transient operational failures.
 
@@ -39,15 +40,16 @@ This document provides a comprehensive overview of the technologies, tools, and 
 ## 🛠️ Tooling & Infrastructure
 - 📦 **uv** — Next-generation, lightning-fast Python package and project manager.
 - 🐳 **Docker & Compose** — Full-stack container orchestration for environmental parity.
-- 🧭 **Traefik** — Local reverse proxy for stable `.test` service URLs.
-- 📥 **MailCatcher** — Instant SMTP server for capturing and inspecting emails during development.
+- 🧭 **Traefik** — Reverse proxy with health-checked routing (stable `.test` URLs locally).
+- 📥 **Mailpit** — SMTP server and web UI for capturing and inspecting emails during development.
 - 🦀 **Zensical** — Ultra-fast, Rust-powered documentation generator for this project.
 - 🤖 **Google Antigravity** — AI coding collaborator for implementation, review, documentation, and repository maintenance.
 - 🤖 **Gemini CLI** — AI-powered autonomous agent for rapid, surgical engineering.
 
 ## 🧪 Quality Assurance
 - 🧪 **Pytest & Coverage** — Mature testing framework with detailed coverage reporting.
-- 🐳 **Testcontainers** — Isolated, containerized integration testing.
+- 🐳 **Testcontainers** — Isolated, containerized integration testing against real PostgreSQL and real migrations.
+- 🧪 **Schemathesis** — Property-based API fuzzing from the OpenAPI schema (CI).
 - 🧠 **Hypothesis** — Advanced property-based testing for edge-case identification.
 - 🚀 **py-spy & Scalene** — Advanced performance profiling for CPU and memory optimization.
 - 🧹 **Ruff** — Extremely fast, all-in-one Python linter and code formatter.

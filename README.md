@@ -34,17 +34,18 @@ An enterprise-grade, async FastAPI template under active development. It provide
 
 ## 🌟 Key Features
 
-- **Async-first stack**: FastAPI + SQLModel on PostgreSQL 18 with the `psycopg` 3 driver and async sessions.
-- **Role-Based Access Control**: `SUPER`, `ADMIN` and `USER` roles enforced through reusable FastAPI dependencies.
-- **Authentication**: OAuth2 password flow with JWT (HS256), Argon2 password hashing, public signup, password recovery by email, and password history.
-- **Audit & Error Logging**: Middleware records every request as a user activity, and a global exception handler saves unhandled errors (with stack traces) to a `system_log` table that SUPER users can browse.
-- **Observability**: Structured logging with **Structlog**, Prometheus metrics at `/metrics`, and optional **Sentry** error tracking.
-- **API Standards**: Uniform pagination (`fastapi-pagination`), standardized error response models, and **rate limiting** on auth endpoints (SlowAPI).
-- **Dashboards**: Statistics endpoints for SUPER users and for admins.
-- **Transactional Email**: MJML email templates (new account, password reset, test email), captured locally by MailCatcher.
-- **Full-Stack Orchestration**: Docker Compose with PostgreSQL, a migration/seed `prestart` container, **Traefik** reverse proxy, and dev-only pgAdmin and MailCatcher.
-- **Quality Gates**: Ruff, Mypy (strict), Bandit, Pytest with coverage, property-based tests (Hypothesis), and an OpenAPI contract drift check, all run in CI and in local Git hooks via **Prek**.
-- **AI-Assisted Development**: Repository guidance for **Google Antigravity** and **Gemini CLI** (see [GEMINI.md](GEMINI.md) and the [AI Development guide](docs/ai-development.md)).
+- **Async-first stack**: FastAPI + SQLModel on PostgreSQL 18 with the `psycopg` 3 driver, pooled async sessions and statement timeouts.
+- **Role-Based Access Control**: `SUPER`, `ADMIN` and `USER` roles; one policy module (`app/services/users.py`) covered by a full role-by-role test matrix.
+- **Authentication**: OAuth2 password flow, short-lived access tokens plus refresh tokens, logout everywhere, and token revocation via `token_version`. Tokens are typed and carry `iss`/`aud`/`jti` claims. Argon2 hashing with transparent rehash.
+- **Account Security**: lockout after repeated failures, password reuse prevention (history), single-use password-reset tokens, timing-safe login, case-insensitive unique emails, rate limits on auth endpoints.
+- **Consistent Errors**: RFC 9457 Problem Details (`application/problem+json`) for every error; unhandled errors are hidden from clients and stored with stack trace and request ID.
+- **Audit Trail**: pure-ASGI middleware records each API request as a user activity after the response is sent; probes and docs are skipped; a retention job prunes old rows.
+- **Observability**: JSON logs for all loggers with `request_id` / `user_id` / `trace_id`, Prometheus `/metrics`, opt-in **OpenTelemetry** tracing and **Sentry**, and `/health/live` + `/health/ready` probes.
+- **Hardened HTTP**: request IDs, security headers (CSP, HSTS, nosniff, frame denial), optional trusted-host checks, GZip, proxy-aware client IPs.
+- **Transactional Email**: MJML templates (compiled HTML committed, autoescaped) sent via background tasks; Mailpit locally.
+- **Production-shaped Containers**: non-root image with a health check; migrations run as a separate `prestart` job; Traefik with health-checked routing; dev tooling isolated in the Compose override.
+- **Quality & Supply Chain**: Ruff, strict Mypy, Bandit, 178 tests (about 97% branch coverage) against real migrations, Schemathesis API fuzzing, an OpenAPI contract check, pip-audit, TruffleHog, CodeQL, Trivy, Dependabot, and signed GHCR images with SBOM and provenance.
+- **AI-Assisted Development**: one rule set for all assistants in [AGENTS.md](AGENTS.md) (imported by [GEMINI.md](GEMINI.md)); see the [AI Development guide](docs/ai-development.md).
 
 ---
 
@@ -62,22 +63,23 @@ The template follows a **Layered Modular Architecture**:
 app/
 ├── api/
 │   ├── deps.py              # Auth & RBAC dependencies (CurrentUser, AllowSuper, ...)
+│   ├── health.py            # /health, /health/live, /health/ready
 │   └── v1/
 │       ├── router.py        # Mounts all v1 routers
-│       └── endpoints/       # login, users, todos, activities, dashboard, admin_dashboard, welcome
-├── core/                    # config.py, security.py, logger.py, limiter.py
-├── crud/                    # user, todo, activity, system_log
-├── db/                      # database.py (async engine/session), initial_data.py (seeding)
-├── email-templates/         # MJML sources
-├── middleware/              # activity_logger.py
-├── models/                  # SQLModel tables & schemas
-├── services/                # dashboard, admin_dashboard
-└── main.py                  # App factory, middleware, exception handling, /health
+│       └── endpoints/       # login, users, todos, activities, dashboard, admin_dashboard
+├── core/                    # config, security, exceptions, email, logger, telemetry, limiter
+├── crud/                    # user, todo, activity, system_log (no HTTP / authorization)
+├── db/                      # database.py, initial_data.py (seed), maintenance.py (retention)
+├── email-templates/         # MJML sources (src/) and compiled HTML (build/)
+├── middleware/              # request_context.py, activity_logger.py (pure ASGI)
+├── models/                  # SQLModel tables & DTOs, pagination
+├── services/                # auth, users (RBAC policy), dashboards
+└── main.py                  # create_app(): middleware, error handlers, routers, telemetry
 alembic/                     # Migration environment & versions
-scripts/prestart.sh          # Runs migrations and seeds the super user
-tests/                       # Pytest suite (api, crud, core, db, middleware)
-traefik/                     # Traefik dynamic config (base & local)
-docs/                        # Zensical documentation source
+scripts/                     # prestart.sh, build-email-templates.sh, export-openapi.py
+tests/                       # api/, core/, db/, middleware/ (Testcontainers + real migrations)
+traefik/                     # dynamic.yml (prod routes), dynamic.local.yml (dev routes)
+docs/                        # Zensical docs, operations runbook, ADRs
 ```
 
 See [docs/architecture.md](docs/architecture.md) for a deeper walkthrough.
@@ -90,14 +92,14 @@ See [docs/architecture.md](docs/architecture.md) for a deeper walkthrough.
 | :--- | :--- | :--- |
 | **Core Framework** | `FastAPI`, `SQLModel`, `Pydantic Settings` | Async API development with unified data models and validated configuration. |
 | **Data Persistence** | `PostgreSQL 18`, `Alembic`, `psycopg[binary]` | Database engine, schema migrations, and the modern PostgreSQL driver. |
-| **Security** | `pwdlib[argon2]`, `PyJWT`, `Bandit` | Password hashing, token authentication, and security linting. |
-| **Observability** | `Structlog`, `prometheus-fastapi-instrumentator`, `Sentry`, `Rich` | Structured logs, metrics, error tracking, and readable console output. |
-| **Resilience** | `Tenacity`, `SlowAPI` | Retries for transient failures and request rate limiting. |
+| **Security** | `argon2-cffi`, `PyJWT`, `SlowAPI`, `Bandit` | Password hashing, typed JWTs, rate limiting, and security linting. |
+| **Observability** | `Structlog`, `prometheus-fastapi-instrumentator`, `OpenTelemetry`, `Sentry` | Structured logs, metrics, distributed tracing, and error tracking. |
+| **Resilience** | `Tenacity` | Retries for transient failures. |
 | **Email** | `emails`, `Jinja2`, MJML | Templated transactional email. |
-| **Testing** | `Pytest`, `pytest-asyncio`, `Testcontainers`, `Hypothesis`, `HTTPX` | Async integration tests, isolated infrastructure, and property-based testing. |
+| **Testing** | `Pytest`, `pytest-asyncio`, `Testcontainers`, `Hypothesis`, `HTTPX`, Schemathesis | Async integration tests on real PostgreSQL, property-based tests, and API fuzzing. |
 | **Profiling** | `py-spy`, `Scalene` | CPU and memory profiling. |
 | **Developer Experience** | `uv`, `Ruff`, `Mypy`, `Prek`, `Zensical`, `debugpy` | Dependency management, lint/format, type checking, Git hooks, docs, and debugging. |
-| **Infrastructure** | Docker Compose, Traefik v3, pgAdmin, MailCatcher | Local orchestration, routing, DB admin, and email capture. |
+| **Infrastructure** | Docker Compose, Traefik v3.6, pgAdmin, Mailpit | Orchestration, routing, DB admin, and email capture. |
 
 ---
 
@@ -105,21 +107,22 @@ See [docs/architecture.md](docs/architecture.md) for a deeper walkthrough.
 
 All versioned routes live under `API_V1_STR` (default `/api/v1`). Interactive docs are at `/docs` (Swagger UI) and `/redoc`.
 
-| Area | Prefix | Highlights | Access |
+| Area | Prefix | Endpoints | Access |
 | :--- | :--- | :--- | :--- |
-| **Login** | `/login` | `POST /access-token`, `POST /signup`, `POST /password-recovery/{email}`, `GET /current-user` | Public / Authenticated |
-| **Users** | `/users` | List, create, get by ID/email, update, delete, `PATCH /password`, `GET /me/password-history` | Role-dependent |
-| **ToDos** | `/todos` | Full CRUD, scoped to the owner | Any role |
-| **Activities** | `/activities` | `GET /me` (own activity), `GET /` (all, paginated) | Authenticated / SUPER |
+| **Login** | `/login` | `POST /access-token`, `POST /refresh-token`, `POST /logout`, `GET /current-user`, `POST /signup`, `POST /password-recovery`, `POST /reset-password` | Public / Authenticated |
+| **Users** | `/users` | `GET /` (paginated, `?email=`), `POST /`, `GET\|PATCH /me`, `GET /me/password-history`, `PATCH /password`, `GET\|PATCH\|DELETE /{id}` | Role-dependent |
+| **ToDos** | `/todos` | `GET /` (`skip`, `limit`), `POST /`, `GET\|PATCH\|DELETE /{id}` | Any role (scoped by owner) |
+| **Activities** | `/activities` | `GET /me`, `GET /` (paginated) | Authenticated / SUPER |
 | **Dashboard** | `/dashboard` | `GET /stats` | SUPER |
-| **Admin Dashboard** | `/admin/dashboard` | `GET /stats`, `GET /logs` (system logs), `GET /error-test` | SUPER / ADMIN (logs & error-test: SUPER) |
-| **Welcome** | `/` | Welcome message, `GET /checkDBConnection`, `GET /getEnvironment` | Public |
+| **Admin Dashboard** | `/admin/dashboard` | `GET /stats`, `GET /logs`, `GET /error-test`, `POST /test-email` | SUPER / ADMIN (`stats` only) |
 
-Non-versioned routes: `GET /health`, `GET /metrics` (Prometheus), and `POST /test-email/`.
+Outside the versioned API: `GET /health` (alias of `/health/live`), `GET /health/ready`, `GET /metrics`.
 
-Rate limits apply to `access-token` and `signup` (5/minute) and `password-recovery` (3/minute). They are turned off automatically under pytest.
+**Errors** use RFC 9457 Problem Details: `{"type", "title", "status", "detail", "instance"}`. For `422` responses, `detail` is the list of field errors.
 
-The committed [openapi.json](openapi.json) is the API contract. CI fails if it drifts from the generated schema (see [CI/CD](#-cicd)).
+**Rate limits**: `access-token` and `signup` 5/min, `reset-password` 5/min, `password-recovery` 3/min, `refresh-token` 30/min. They are disabled under pytest. Use `RATE_LIMIT_STORAGE_URI=redis://…` to share limits across workers.
+
+The committed [openapi.json](openapi.json) is the API contract (the React template generates its client from it). CI fails if it drifts; see [CI/CD](#-cicd).
 
 ---
 
@@ -141,9 +144,11 @@ async def secure_route(current_user: AllowSuperOrAdmin):
     return {"message": f"Hello, {current_user.role}!"}
 ```
 
-Available dependencies: `CurrentUser`, `AllowSuper`, `AllowAdmin`, `AllowUser`, `AllowAdminAndUser`, `AllowSuperOrAdmin`, `AllowAnyRole`, `AllowTodo`.
+Available dependencies: `CurrentUser`, `AllowSuper`, `AllowAdmin`, `AllowUser`, `AllowAdminAndUser`, `AllowSuperOrAdmin`, `AllowAnyRole`. Route dependencies are a coarse filter; fine-grained rules (who may view or manage whom) live in [app/services/users.py](app/services/users.py).
 
-See [docs/user-management.md](docs/user-management.md) and [SECURITY.md](SECURITY.md) for details and vulnerability reporting.
+See [docs/user-management.md](docs/user-management.md) for the permission matrix, token lifecycle, lockout and password-reset flow.
+
+Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -187,7 +192,7 @@ At minimum, change these values in `.env`:
 - `SUPER_USER_EMAIL` / `SUPER_USER_PASSWORD`: the initial SUPER account
 - `PGADMIN_PASSWORD`
 
-Optional: `SENTRY_DSN` enables Sentry, and `FRONTEND_HOST` / `BACKEND_CORS_ORIGINS` configure the frontend integration. All variables are described in the <a href="https://mobitrendz.github.io/fastapi-backend-template/development/#environment-configuration" target="_blank">Environment Configuration</a> docs.
+Optional: `SENTRY_DSN` enables Sentry, `OTEL_EXPORTER_OTLP_ENDPOINT` enables tracing, and `FRONTEND_HOST` / `BACKEND_CORS_ORIGINS` configure the frontend integration. With `ENVIRONMENT=staging` or `production`, the app **refuses to start** while placeholder secrets remain. All variables are described in the <a href="https://mobitrendz.github.io/fastapi-backend-template/development/#environment-configuration" target="_blank">Environment Configuration</a> docs.
 
 ### 3. Map the Local Domains
 Traefik routes services through `.test` domains. Add this line to `/etc/hosts`:
@@ -200,9 +205,9 @@ Traefik routes services through `.test` domains. Add this line to `/etc/hosts`:
 docker compose up --build
 ```
 
-This starts PostgreSQL, then runs the `prestart` container (`alembic upgrade head` plus seeding the super user), then starts the API with hot reload. Traefik, pgAdmin, and MailCatcher start alongside them.
+This starts PostgreSQL, then runs the `prestart` container (`alembic upgrade head` plus seeding the super user), then starts the API with hot reload. Traefik, pgAdmin, and Mailpit start alongside them.
 
-To run the base stack without the dev overrides (no hot reload, pgAdmin, or MailCatcher):
+To run the production-shaped base stack (no hot reload, no published DB port, no pgAdmin, Mailpit or Traefik dashboard):
 ```bash
 docker compose -f docker-compose.yaml up --build
 ```
@@ -212,11 +217,11 @@ docker compose -f docker-compose.yaml up --build
 | Service | Traefik URL | Direct URL |
 | :--- | :--- | :--- |
 | API docs (Swagger) | http://api.fastapi-template.test/docs | http://localhost:8000/docs |
-| Health check | http://api.fastapi-template.test/health | http://localhost:8000/health |
+| Health (live / ready) | http://api.fastapi-template.test/health/ready | http://localhost:8000/health/ready |
 | Prometheus metrics | http://api.fastapi-template.test/metrics | http://localhost:8000/metrics |
 | pgAdmin | http://pgadmin.fastapi-template.test | http://localhost:5050 |
-| MailCatcher | http://mail.fastapi-template.test | http://localhost:1080 |
-| Traefik dashboard | http://traefik.fastapi-template.test:8080 | http://localhost:8080 |
+| Mailpit | http://mail.fastapi-template.test | http://localhost:8025 |
+| Traefik dashboard | http://traefik.fastapi-template.test | – |
 
 Log in to pgAdmin with `PGADMIN_EMAIL` / `PGADMIN_PASSWORD`. Log in to the API with `SUPER_USER_EMAIL` / `SUPER_USER_PASSWORD`.
 
@@ -228,7 +233,7 @@ For faster iteration, you can run the infrastructure in Docker and the API nativ
 
 1. **Start the supporting services**:
    ```bash
-   docker compose up -d db pgadmin mailcatcher
+   docker compose up -d db pgadmin mailpit
    ```
 2. **Point `.env` at localhost**:
    ```dotenv
@@ -241,7 +246,7 @@ For faster iteration, you can run the infrastructure in Docker and the API nativ
    uv run alembic upgrade head      # apply migrations
    uv run fastapi dev --host 0.0.0.0  # hot-reload server on :8000
    ```
-   The super user is seeded automatically when the app starts.
+   With `ENVIRONMENT=local`, the super user is seeded automatically when the app starts.
 
 A VS Code debug configuration is included in [.vscode/launch.json](.vscode/launch.json).
 
@@ -278,12 +283,12 @@ uv run bandit -c pyproject.toml -r app
 ```bash
 uv run pytest
 ```
-Coverage reporting (`--cov=app`) is on by default. Integration tests use the PostgreSQL settings from your environment, so make sure the `db` service is running.
+Docker must be running. The suite starts PostgreSQL 18 with Testcontainers, builds the schema by running **every Alembic migration**, fails on model/migration drift (`alembic check`), and enforces ≥ 90% branch coverage. Tests are grouped by feature under `tests/api`, `tests/core`, `tests/db` and `tests/middleware`.
 
 ### Updating the API Contract
 After changing routes or schemas, regenerate and commit `openapi.json`:
 ```bash
-uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))" > openapi.json
+uv run python scripts/export-openapi.py openapi.json
 ```
 
 ---
@@ -303,7 +308,7 @@ uv run alembic upgrade head
 uv run alembic downgrade -1
 ```
 
-Review autogenerated scripts before committing them. In Docker, migrations run automatically through the `prestart` service.
+Review autogenerated scripts before committing them, including a working `downgrade()`. Check that models and migrations agree with `uv run alembic check`. In Docker, migrations run once per deploy through the `prestart` job, never on API container start.
 
 ---
 
@@ -313,15 +318,15 @@ GitHub Actions workflows in [.github/workflows](.github/workflows):
 
 | Workflow | What it checks |
 | :--- | :--- |
-| **Backend Code Quality** | Runs all pre-commit hooks (Ruff, Mypy, Bandit, ...) and the Pytest suite |
-| **Test Coverage** | Runs tests with a 90% minimum coverage threshold and updates `coverage.svg` |
-| **Docker Validation** | Builds the Docker image and runs the test suite inside the Compose stack |
-| **Contract Integrity** | Fails if the generated OpenAPI schema differs from the committed `openapi.json` |
-| **Documentation** | Builds the Zensical site and deploys it to GitHub Pages (on `master`) |
+| **Backend Code Quality** | All Prek hooks (Ruff, Mypy, Bandit, lockfile, docs build); tests on Python 3.12 and 3.13 |
+| **Test Coverage** | Branch coverage ≥ 90%; updates `coverage.svg` |
+| **Docker Validation** | Tests inside the image; production-stack smoke test (non-root, Traefik, login); Schemathesis fuzzing for 5xx errors |
+| **Contract Integrity** | Committed `openapi.json` matches the code |
+| **Security** | pip-audit (dependencies), TruffleHog (secrets), CodeQL (code), Trivy (image); also weekly |
+| **Release Image** | On `v*` tags: GHCR image with SBOM and provenance, cosign-signed |
+| **Documentation** | Builds and deploys the Zensical site (on `master`) |
 
-Quality workflows run on pushes to `master`, `stage`, and `develop`, and on pull requests.
-
-Deployment guidance is in [docs/deployment.md](docs/deployment.md).
+Dependabot keeps Python, GitHub Actions and Docker dependencies up to date. See [docs/deployment.md](docs/deployment.md) for the production checklist, TLS and releases, and [docs/operations.md](docs/operations.md) for backups, retention and incident handling.
 
 ---
 
@@ -333,7 +338,7 @@ The docs are built with **Zensical**, a Rust-powered static site generator. Sour
 - **Serve locally**: `uv run zensical serve` (http://localhost:3000)
 - **Build**: `uv run zensical build`
 
-Guides: [Architecture](docs/architecture.md) · [Tech Stack](docs/tech-stack.md) · [Development](docs/development.md) · [User Management](docs/user-management.md) · [Deployment](docs/deployment.md) · [AI Development](docs/ai-development.md)
+Guides: [Architecture](docs/architecture.md) · [Tech Stack](docs/tech-stack.md) · [Development](docs/development.md) · [User Management](docs/user-management.md) · [Deployment](docs/deployment.md) · [Operations](docs/operations.md) · [Decisions (ADRs)](docs/adr/index.md) · [AI Development](docs/ai-development.md)
 
 ---
 
@@ -345,7 +350,7 @@ Guides: [Architecture](docs/architecture.md) · [Tech Stack](docs/tech-stack.md)
 ---
 
 ## 🤝 Contributing
-Contributions are welcome. See the [Contributing Guide](CONTRIBUTING.md) for details. For bugs or feature requests, please open an issue on GitHub. Report security issues as described in [SECURITY.md](SECURITY.md).
+Contributions are welcome. See the [Contributing Guide](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for the project rules. For bugs or feature requests, please open an issue on GitHub. Report security issues as described in [SECURITY.md](SECURITY.md).
 
 ## 📝 Release Notes
 See [release-notes.md](release-notes.md) for the change history.
