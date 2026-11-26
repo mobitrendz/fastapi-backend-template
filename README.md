@@ -1,88 +1,155 @@
-# FastAPI AI-Optimized Enterprise Backend Template
+# FastAPI Enterprise Backend Template
 
 <a href="https://github.com/mobitrendz/fastapi-backend-template/actions/workflows/docker-compose-test.yml" target="_blank"><img src="https://github.com/mobitrendz/fastapi-backend-template/actions/workflows/docker-compose-test.yml/badge.svg?branch=develop" alt="Docker Validation"></a>
 <a href="https://github.com/mobitrendz/fastapi-backend-template/actions/workflows/test-fastapi-backend-template.yml" target="_blank"><img src="https://github.com/mobitrendz/fastapi-backend-template/actions/workflows/test-fastapi-backend-template.yml/badge.svg?branch=develop" alt="Backend Code Quality"></a>
+<a href="https://github.com/mobitrendz/fastapi-backend-template/actions/workflows/contract-integrity.yml" target="_blank"><img src="https://github.com/mobitrendz/fastapi-backend-template/actions/workflows/contract-integrity.yml/badge.svg?branch=develop" alt="Contract Integrity"></a>
 <a href="https://github.com/mobitrendz/fastapi-backend-template/actions/workflows/test-coverage.yml" target="_blank"><img src="coverage.svg" alt="Coverage"></a>
 
-An evolving, enterprise-grade FastAPI template currently in active development. While designed for scalability and high performance, this project is in a rapid growth phase—continuously receiving new features and bug fixes. It provides a robust, modular foundation that integrates enterprise-grade security, comprehensive observability, and automated quality assurance workflows.
+An enterprise-grade, async FastAPI template under active development. It provides a modular foundation with role-based access control, structured observability, audit logging, and automated quality gates, ready to be paired with the companion React and Expo frontends.
 
 > [!IMPORTANT]
-> This project is currently in **Active Development (Beta)**. We are adding new functionalities and fixing bugs. While it follows enterprise standards, it should be thoroughly evaluated before use in critical production environments.
+> This project is in **Active Development (Beta)**. New features and fixes land frequently. It follows enterprise conventions, but evaluate it thoroughly before using it in critical production environments.
 
-## 🏗️ Architectural Pattern
-
-This template follows a **Layered Modular Architecture** to ensure high maintainability and clear separation of concerns:
-
-1.  **API Layer (`app/api`)**: Versioned controllers handling request validation and OpenAPI documentation.
-2.  **Service Layer (`app/services`)**: Business logic orchestrating multiple CRUD operations or external integrations.
-3.  **CRUD Layer (`app/crud`)**: Atomic, reusable database operations.
-4.  **Model Layer (`app/models`)**: Unified SQLModel definitions for both DB tables and API DTOs (Data Transfer Objects).
-5.  **Core Layer (`app/core`)**: Centralized security, configuration, and observability logic.
+**📚 Full documentation:** [mobitrendz.github.io/fastapi-backend-template](https://mobitrendz.github.io/fastapi-backend-template/)
 
 ---
 
-## 🔗 Related Projects
+## 📑 Table of Contents
 
-- **React Frontend Template**: A companion frontend built with React 19, Vite, and Tailwind CSS. It is pre-configured to consume this API and handle its standardized error formats. [Frontend Template](https://github.com/mobitrendz/react-frontend-template)
-
-- **Expo Template**: [Expo Mobile App Template](https://github.com/mobitrendz/expo-mobile-template)
+- [Key Features](#-key-features)
+- [Architecture](#️-architecture)
+- [Tech Stack](#️-tech-stack)
+- [API Overview](#-api-overview)
+- [Security & RBAC](#️-security--rbac)
+- [Prerequisites](#-prerequisites)
+- [Getting Started (Docker)](#-getting-started-docker)
+- [Hybrid Setup (Native API + Docker Services)](#-hybrid-setup-native-api--docker-services)
+- [Development Workflow](#️-development-workflow)
+- [Database Migrations](#️-database-migrations-alembic)
+- [CI/CD](#-cicd)
+- [Documentation](#-documentation-zensical)
+- [Related Projects](#-related-projects)
 
 ---
 
 ## 🌟 Key Features
 
-*   **AI-Driven Development**: Optimized for **Google Antigravity** and **Gemini CLI** assisted engineering, refactoring, code review, and feature implementation.
-*   **Python 3.12+ Runtime**: Leverages the latest interpreter performance enhancements.
-*   **Enterprise Observability**: Structured JSON logging with **Structlog** and real-time metrics with **Prometheus**.
-*   **API Standardization**: Integrated **Pagination** for uniform list responses and **Rate Limiting** via SlowAPI.
-*   **Modern Dependency Management**: Powered by <a href="https://astral.sh" target="_blank">uv</a> for lightning-fast, reproducible builds.
-*   **Full-Stack Orchestration**: Integrated **PostgreSQL 18**, **Traefik**, and development-only admin/email tooling.
-*   **Enterprise Security**: Centralised OAuth2, JWT implementation, Argon2-based hashing, and automated **Security Scanning** via Bandit.
-*   **Robust Health Monitoring**: Integrated Docker health checks ensuring zero-downtime dependency readiness.
-
-## 🛠️ Tech Stack
-
-| Tool Category | Key Dependencies | Core Benefits |
-| :--- | :--- | :--- |
-| **Core Framework** | `FastAPI`, `SQLModel` | High-performance, async-native API development with unified data modeling (Pydantic + SQLAlchemy). |
-| **Data Persistence** | `PostgreSQL 18`, `Alembic`, `psycopg3` | The latest stable database engine with modern binary drivers and robust migration management. |
-| **Security** | `pwdlib[argon2]`, `PyJWT`, `Bandit` | State-of-the-art password hashing, industry-standard authentication, and automated security linting. |
-| **Observability** | `Structlog`, `Prometheus`, `Sentry`, `Rich` | Centralized JSON logging, real-time metrics, proactive error tracking, and beautiful local console output. |
-| **Resilience** | `Tenacity`, `SlowAPI` | Automated retries for transient failures and built-in rate limiting to prevent API abuse. |
-| **Testing** | `Pytest`, `Testcontainers`, `Hypothesis` | Isolated infrastructure testing, property-based edge-case detection, and high coverage standards. |
-| **Optimization** | `py-spy`, `Scalene` | Deep profiling of CPU and memory usage to eliminate bottlenecks in production. |
-| **Developer DX** | `uv`, `Ruff`, `Mypy`, `Prek`, `Zensical` | Lightning-fast dependency management, formatting, and strict type checking, all orchestrated via automated hooks. |
+- **Async-first stack**: FastAPI + SQLModel on PostgreSQL 18 with the `psycopg` 3 driver and async sessions.
+- **Role-Based Access Control**: `SUPER`, `ADMIN` and `USER` roles enforced through reusable FastAPI dependencies.
+- **Authentication**: OAuth2 password flow with JWT (HS256), Argon2 password hashing, public signup, password recovery by email, and password history.
+- **Audit & Error Logging**: Middleware records every request as a user activity, and a global exception handler saves unhandled errors (with stack traces) to a `system_log` table that SUPER users can browse.
+- **Observability**: Structured logging with **Structlog**, Prometheus metrics at `/metrics`, and optional **Sentry** error tracking.
+- **API Standards**: Uniform pagination (`fastapi-pagination`), standardized error response models, and **rate limiting** on auth endpoints (SlowAPI).
+- **Dashboards**: Statistics endpoints for SUPER users and for admins.
+- **Transactional Email**: MJML email templates (new account, password reset, test email), captured locally by MailCatcher.
+- **Full-Stack Orchestration**: Docker Compose with PostgreSQL, a migration/seed `prestart` container, **Traefik** reverse proxy, and dev-only pgAdmin and MailCatcher.
+- **Quality Gates**: Ruff, Mypy (strict), Bandit, Pytest with coverage, property-based tests (Hypothesis), and an OpenAPI contract drift check, all run in CI and in local Git hooks via **Prek**.
+- **AI-Assisted Development**: Repository guidance for **Google Antigravity** and **Gemini CLI** (see [GEMINI.md](GEMINI.md) and the [AI Development guide](docs/ai-development.md)).
 
 ---
 
-## 🛡️ Enterprise Security & RBAC
+## 🏗️ Architecture
 
-The template implements a robust **Role-Based Access Control (RBAC)** system using FastAPI dependencies.
+The template follows a **Layered Modular Architecture**:
+
+1. **API Layer (`app/api`)**: Versioned routers (`/api/v1`) handling request validation, auth dependencies, and OpenAPI docs.
+2. **Service Layer (`app/services`)**: Business logic that orchestrates several CRUD operations (e.g. dashboard aggregation).
+3. **CRUD Layer (`app/crud`)**: Atomic, reusable database operations.
+4. **Model Layer (`app/models`)**: SQLModel definitions used both as DB tables and as API DTOs.
+5. **Core Layer (`app/core`)**: Configuration, security, logging, and rate limiting.
+
+```text
+app/
+├── api/
+│   ├── deps.py              # Auth & RBAC dependencies (CurrentUser, AllowSuper, ...)
+│   └── v1/
+│       ├── router.py        # Mounts all v1 routers
+│       └── endpoints/       # login, users, todos, activities, dashboard, admin_dashboard, welcome
+├── core/                    # config.py, security.py, logger.py, limiter.py
+├── crud/                    # user, todo, activity, system_log
+├── db/                      # database.py (async engine/session), initial_data.py (seeding)
+├── email-templates/         # MJML sources
+├── middleware/              # activity_logger.py
+├── models/                  # SQLModel tables & schemas
+├── services/                # dashboard, admin_dashboard
+└── main.py                  # App factory, middleware, exception handling, /health
+alembic/                     # Migration environment & versions
+scripts/prestart.sh          # Runs migrations and seeds the super user
+tests/                       # Pytest suite (api, crud, core, db, middleware)
+traefik/                     # Traefik dynamic config (base & local)
+docs/                        # Zensical documentation source
+```
+
+See [docs/architecture.md](docs/architecture.md) for a deeper walkthrough.
+
+---
+
+## 🛠️ Tech Stack
+
+| Category | Key Dependencies | Purpose |
+| :--- | :--- | :--- |
+| **Core Framework** | `FastAPI`, `SQLModel`, `Pydantic Settings` | Async API development with unified data models and validated configuration. |
+| **Data Persistence** | `PostgreSQL 18`, `Alembic`, `psycopg[binary]` | Database engine, schema migrations, and the modern PostgreSQL driver. |
+| **Security** | `pwdlib[argon2]`, `PyJWT`, `Bandit` | Password hashing, token authentication, and security linting. |
+| **Observability** | `Structlog`, `prometheus-fastapi-instrumentator`, `Sentry`, `Rich` | Structured logs, metrics, error tracking, and readable console output. |
+| **Resilience** | `Tenacity`, `SlowAPI` | Retries for transient failures and request rate limiting. |
+| **Email** | `emails`, `Jinja2`, MJML | Templated transactional email. |
+| **Testing** | `Pytest`, `pytest-asyncio`, `Testcontainers`, `Hypothesis`, `HTTPX` | Async integration tests, isolated infrastructure, and property-based testing. |
+| **Profiling** | `py-spy`, `Scalene` | CPU and memory profiling. |
+| **Developer Experience** | `uv`, `Ruff`, `Mypy`, `Prek`, `Zensical`, `debugpy` | Dependency management, lint/format, type checking, Git hooks, docs, and debugging. |
+| **Infrastructure** | Docker Compose, Traefik v3, pgAdmin, MailCatcher | Local orchestration, routing, DB admin, and email capture. |
+
+---
+
+## 🔌 API Overview
+
+All versioned routes live under `API_V1_STR` (default `/api/v1`). Interactive docs are at `/docs` (Swagger UI) and `/redoc`.
+
+| Area | Prefix | Highlights | Access |
+| :--- | :--- | :--- | :--- |
+| **Login** | `/login` | `POST /access-token`, `POST /signup`, `POST /password-recovery/{email}`, `GET /current-user` | Public / Authenticated |
+| **Users** | `/users` | List, create, get by ID/email, update, delete, `PATCH /password`, `GET /me/password-history` | Role-dependent |
+| **ToDos** | `/todos` | Full CRUD, scoped to the owner | Any role |
+| **Activities** | `/activities` | `GET /me` (own activity), `GET /` (all, paginated) | Authenticated / SUPER |
+| **Dashboard** | `/dashboard` | `GET /stats` | SUPER |
+| **Admin Dashboard** | `/admin/dashboard` | `GET /stats`, `GET /logs` (system logs), `GET /error-test` | SUPER / ADMIN (logs & error-test: SUPER) |
+| **Welcome** | `/` | Welcome message, `GET /checkDBConnection`, `GET /getEnvironment` | Public |
+
+Non-versioned routes: `GET /health`, `GET /metrics` (Prometheus), and `POST /test-email/`.
+
+Rate limits apply to `access-token` and `signup` (5/minute) and `password-recovery` (3/minute). They are turned off automatically under pytest.
+
+The committed [openapi.json](openapi.json) is the API contract. CI fails if it drifts from the generated schema (see [CI/CD](#-cicd)).
+
+---
+
+## 🛡️ Security & RBAC
+
+Access control uses FastAPI dependencies defined in [app/api/deps.py](app/api/deps.py).
 
 ### User Roles
-- **SUPER**: Full system access (seeded via `.env`).
-- **ADMIN**: Can manage users but cannot access system metrics or other admins.
-- **USER**: Standard access to personal data (e.g., ToDo lists).
+- **SUPER**: Full system access, including activities, system logs, and the SUPER dashboard. The first SUPER user is seeded from `SUPER_USER_*` in `.env`.
+- **ADMIN**: Can manage regular users (create, view, update, deactivate, delete) and view admin dashboard stats. Cannot view SUPER users, manage other admins, or change roles.
+- **USER**: Can manage their own profile, password, and ToDo lists.
 
 ### Usage in Routes
-Secure your endpoints using the provided dependencies:
 ```python
-from app.api.deps import AllowSuper, AllowAdmin
+from app.api.deps import AllowAdmin, AllowSuper, AllowSuperOrAdmin, CurrentUser
 
 @router.get("/admin-only")
-async def secure_route(current_user: AllowAdmin):
-    return {"message": "Hello, Admin!"}
+async def secure_route(current_user: AllowSuperOrAdmin):
+    return {"message": f"Hello, {current_user.role}!"}
 ```
+
+Available dependencies: `CurrentUser`, `AllowSuper`, `AllowAdmin`, `AllowUser`, `AllowAdminAndUser`, `AllowSuperOrAdmin`, `AllowAnyRole`, `AllowTodo`.
+
+See [docs/user-management.md](docs/user-management.md) and [SECURITY.md](SECURITY.md) for details and vulnerability reporting.
 
 ---
 
 ## 📋 Prerequisites
 
-Before you begin, ensure you have the following installed on your system:
-
-### 📦 uv (Fastest Python Package Manager)
-This project uses **uv** for high-performance dependency management.
-
+### 📦 uv
 - **macOS/Linux**:
   ```bash
   curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -91,15 +158,17 @@ This project uses **uv** for high-performance dependency management.
   ```powershell
   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
   ```
-- **More info**: <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank">uv Installation Guide</a>
+- More info: <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank">uv Installation Guide</a>
+
+The project targets **Python 3.12** (see `.python-version`). uv installs it automatically if needed.
 
 ### 🐳 Docker & Docker Compose
-Used for full-stack orchestration and environmental parity.
-
 - **Desktop (macOS/Windows/Linux)**: <a href="https://docs.docker.com/get-docker/" target="_blank">Install Docker Desktop</a>
 - **Linux (Engine only)**: <a href="https://docs.docker.com/engine/install/" target="_blank">Install Docker Engine</a>
 
-## 🏁 Getting Started
+---
+
+## 🏁 Getting Started (Docker)
 
 ### 1. Clone the Repository
 ```bash
@@ -107,151 +176,182 @@ git clone git@github.com:mobitrendz/fastapi-backend-template.git
 cd fastapi-backend-template
 ```
 
-### 2. Environment Configuration
+### 2. Configure the Environment
+```bash
+cp .env.example .env
+```
 
-The application requires several environment variables for security, database connection, and email settings.
+At minimum, change these values in `.env`:
+- `SECRET_KEY`: generate one with `openssl rand -hex 32`
+- `POSTGRES_PASSWORD`
+- `SUPER_USER_EMAIL` / `SUPER_USER_PASSWORD`: the initial SUPER account
+- `PGADMIN_PASSWORD`
 
-1.  **Copy the template**:
-    ```bash
-    cp .env.example .env
-    ```
-2.  **Configure variables**: Open the new `.env` file and update the values. At a minimum, you should update:
-    - `SECRET_KEY`: Generate a secure key (e.g., `openssl rand -hex 32`).
-    - `POSTGRES_PASSWORD`: Set a secure password for your local database.
-    - `SUPER_USER_PASSWORD`: Set the password for the initial admin account.
+Optional: `SENTRY_DSN` enables Sentry, and `FRONTEND_HOST` / `BACKEND_CORS_ORIGINS` configure the frontend integration. All variables are described in the <a href="https://mobitrendz.github.io/fastapi-backend-template/development/#environment-configuration" target="_blank">Environment Configuration</a> docs.
 
-For a detailed breakdown of all available variables, refer to the <a href="https://mobitrendz.github.io/fastapi-backend-template/development/#environment-configuration" target="_blank">Environment Configuration</a> section in the development documentation.
+### 3. Map the Local Domains
+Traefik routes services through `.test` domains. Add this line to `/etc/hosts`:
+```text
+127.0.0.1 traefik.fastapi-template.test api.fastapi-template.test pgadmin.fastapi-template.test mail.fastapi-template.test
+```
 
-### 3. Orchestration Launch
-
-Deploy the local development stack with a single command:
+### 4. Launch the Stack
 ```bash
 docker compose up --build
 ```
 
-For a base stack without development-only pgAdmin and MailCatcher services, run:
+This starts PostgreSQL, then runs the `prestart` container (`alembic upgrade head` plus seeding the super user), then starts the API with hot reload. Traefik, pgAdmin, and MailCatcher start alongside them.
+
+To run the base stack without the dev overrides (no hot reload, pgAdmin, or MailCatcher):
 ```bash
 docker compose -f docker-compose.yaml up --build
 ```
 
-### 4. Documentation (Zensical)
-The project documentation is built with **Zensical**, a high-performance, Rust-powered documentation generator. It serves as the primary resource for deep-dives into our architecture, development workflows, and deployment strategies.
+### 5. Access the Services
 
-#### Access & Build
-- **Live Documentation**: [https://mobitrendz.github.io/fastapi-backend-template/](https://mobitrendz.github.io/fastapi-backend-template/)
-- **Serve Locally**: `uv run zensical serve` (Available at: http://localhost:3000)
-- **Build Static Site**: `uv run zensical build`
+| Service | Traefik URL | Direct URL |
+| :--- | :--- | :--- |
+| API docs (Swagger) | http://api.fastapi-template.test/docs | http://localhost:8000/docs |
+| Health check | http://api.fastapi-template.test/health | http://localhost:8000/health |
+| Prometheus metrics | http://api.fastapi-template.test/metrics | http://localhost:8000/metrics |
+| pgAdmin | http://pgadmin.fastapi-template.test | http://localhost:5050 |
+| MailCatcher | http://mail.fastapi-template.test | http://localhost:1080 |
+| Traefik dashboard | http://traefik.fastapi-template.test:8080 | http://localhost:8080 |
 
-*For an in-depth understanding of the system, please explore the full [Documentation Portal](https://mobitrendz.github.io/fastapi-backend-template/).*
+Log in to pgAdmin with `PGADMIN_EMAIL` / `PGADMIN_PASSWORD`. Log in to the API with `SUPER_USER_EMAIL` / `SUPER_USER_PASSWORD`.
 
 ---
 
-### 5. Local API Development (Hybrid Setup)
+## 💻 Hybrid Setup (Native API + Docker Services)
 
-For developers who prefer running the database services via Docker while developing the FastAPI application natively on their host machine for faster iteration:
+For faster iteration, you can run the infrastructure in Docker and the API natively:
 
-1. **Start Database Services only**:
+1. **Start the supporting services**:
    ```bash
    docker compose up -d db pgadmin mailcatcher
    ```
-
-2. **Configure Local Environment**:
-   Ensure your `.env` connects to the local Docker ports (e.g., `POSTGRES_SERVER=localhost` and `POSTGRES_PORT=5432`).
-
-3. Run API Natively:
-   ```bash
-   # Sync environment and dependencies
-   uv sync
-
-   # Activate virtual environment
-   source .venv/bin/activate
-
-   # Start development server (Auto-reload enabled)
-   # Use --host 0.0.0.0 to make the server accessible from outside the container or machine
-   uv run fastapi dev --host 0.0.0.0
+2. **Point `.env` at localhost**:
+   ```dotenv
+   POSTGRES_SERVER="localhost"
+   SMTP_HOST="localhost"
    ```
+3. **Install dependencies, migrate, and run**:
+   ```bash
+   uv sync                          # installs app + dev dependencies into .venv
+   uv run alembic upgrade head      # apply migrations
+   uv run fastapi dev --host 0.0.0.0  # hot-reload server on :8000
+   ```
+   The super user is seeded automatically when the app starts.
 
-4. **Access Endpoints**:
-   - API Documentation: http://localhost:8000/docs
-   - Prometheus Metrics: http://localhost:8000/metrics
-   - pgAdmin: http://localhost:5050
-   - MailCatcher UI: http://localhost:1080
-   - Health Status: http://localhost:8000/health
+A VS Code debug configuration is included in [.vscode/launch.json](.vscode/launch.json).
 
 ---
 
-### 6. 🛠️ Local Development
-Maintain system integrity and code quality with the integrated toolchain:
+## 🛠️ Development Workflow
 
-#### 🧹 Linting & Formatting (Ruff)
+### Git Hooks (Prek)
+Install the hooks once after cloning:
 ```bash
-# Check for linting issues
-uv run ruff check .
+uv run prek install
+uv run prek run --all-files   # run every hook manually
+```
+On each commit, the hooks run whitespace/YAML checks, Ruff (lint + format), Mypy, Bandit, a `uv lock` sync, and a Zensical docs build.
 
-# Automatically fix fixable issues
-uv run ruff check --fix .
-
-# Format the code
-uv run ruff format .
+### Linting & Formatting (Ruff)
+```bash
+uv run ruff check .          # lint
+uv run ruff check --fix .    # auto-fix
+uv run ruff format .         # format
 ```
 
-#### 🔍 Static Type Checking (Mypy)
+### Static Type Checking (Mypy)
 ```bash
-# Run strict type checking
 uv run mypy .
 ```
 
-#### 🛡️ Security Analysis (Bandit)
+### Security Analysis (Bandit)
 ```bash
-# Run security scan
 uv run bandit -c pyproject.toml -r app
 ```
 
-#### ✅ Test Suite
+### Tests
 ```bash
-# Run unit and integration tests
 uv run pytest
+```
+Coverage reporting (`--cov=app`) is on by default. Integration tests use the PostgreSQL settings from your environment, so make sure the `db` service is running.
+
+### Updating the API Contract
+After changing routes or schemas, regenerate and commit `openapi.json`:
+```bash
+uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))" > openapi.json
 ```
 
 ---
 
-### 🗄️ Database Migrations (Alembic)
+## 🗄️ Database Migrations (Alembic)
 
-This project uses **Alembic** for robust database schema management. All changes to the database structure must be performed via migration scripts.
+All schema changes must go through Alembic migrations. Make sure the `db` service is running first.
 
-#### 🏗️ Creating Migrations
-When you modify your `SQLModel` definitions in `app/models/`, generate a new migration script:
 ```bash
-# Generate a migration script automatically
+# Generate a migration after editing models in app/models/
 uv run alembic revision --autogenerate -m "description of changes"
-```
 
-#### 🚀 Applying Migrations
-To sync your database with the latest schema:
-```bash
-# Apply all pending migrations to the database
+# Apply all pending migrations
 uv run alembic upgrade head
-```
 
-#### 🔄 Reverting Migrations
-To roll back the last migration:
-```bash
-# Revert the database to the previous version
+# Roll back the last migration
 uv run alembic downgrade -1
 ```
 
-*Note: Ensure your database container (`db` service) is running before executing migration commands.*
+Review autogenerated scripts before committing them. In Docker, migrations run automatically through the `prestart` service.
+
+---
+
+## 🚦 CI/CD
+
+GitHub Actions workflows in [.github/workflows](.github/workflows):
+
+| Workflow | What it checks |
+| :--- | :--- |
+| **Backend Code Quality** | Runs all pre-commit hooks (Ruff, Mypy, Bandit, ...) and the Pytest suite |
+| **Test Coverage** | Runs tests with a 90% minimum coverage threshold and updates `coverage.svg` |
+| **Docker Validation** | Builds the Docker image and runs the test suite inside the Compose stack |
+| **Contract Integrity** | Fails if the generated OpenAPI schema differs from the committed `openapi.json` |
+| **Documentation** | Builds the Zensical site and deploys it to GitHub Pages (on `master`) |
+
+Quality workflows run on pushes to `master`, `stage`, and `develop`, and on pull requests.
+
+Deployment guidance is in [docs/deployment.md](docs/deployment.md).
+
+---
+
+## 📚 Documentation (Zensical)
+
+The docs are built with **Zensical**, a Rust-powered static site generator. Sources live in [docs/](docs/).
+
+- **Live site**: [https://mobitrendz.github.io/fastapi-backend-template/](https://mobitrendz.github.io/fastapi-backend-template/)
+- **Serve locally**: `uv run zensical serve` (http://localhost:3000)
+- **Build**: `uv run zensical build`
+
+Guides: [Architecture](docs/architecture.md) · [Tech Stack](docs/tech-stack.md) · [Development](docs/development.md) · [User Management](docs/user-management.md) · [Deployment](docs/deployment.md) · [AI Development](docs/ai-development.md)
+
+---
+
+## 🔗 Related Projects
+
+- **[React Frontend Template](https://github.com/mobitrendz/react-frontend-template)**: React 19, Vite, and Tailwind CSS, pre-configured to consume this API and its standardized error formats.
+- **[Expo Mobile App Template](https://github.com/mobitrendz/expo-mobile-template)**: A companion mobile client built with Expo.
 
 ---
 
 ## 🤝 Contributing
-We welcome contributions! Please see our [Contributing Guide](docs/contributing.md) for details on how to get involved. If you find a bug or have a feature request, please open an issue on GitHub.
+Contributions are welcome. See the [Contributing Guide](CONTRIBUTING.md) for details. For bugs or feature requests, please open an issue on GitHub. Report security issues as described in [SECURITY.md](SECURITY.md).
 
 ## 📝 Release Notes
-See the full <a href="release-notes.md" target="_blank">Release Notes</a> for a detailed history of changes.
+See [release-notes.md](release-notes.md) for the change history.
 
 ## ⚖️ License
-This project is licensed under the <a href="LICENSE" target="_blank">MIT License</a>.
+Licensed under the [MIT License](LICENSE).
 
 ## 💡 Inspiration
-This project is heavily inspired by the official <a href="https://github.com/fastapi/full-stack-fastapi-template" target="_blank">full-stack-fastapi-template</a> in the FastAPI repository. It builds upon those foundational concepts, incorporating modern toolchain upgrades, enhanced observability, and AI-optimized developer workflows.
+Inspired by the official <a href="https://github.com/fastapi/full-stack-fastapi-template" target="_blank">full-stack-fastapi-template</a>. This template builds on its ideas with a modern toolchain, stronger observability, audit logging, granular RBAC, and AI-assisted developer workflows.
