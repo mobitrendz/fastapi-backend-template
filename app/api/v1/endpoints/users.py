@@ -59,7 +59,7 @@ async def read_users(
 ) -> Page[UserPublic]:
     """List users. ADMINs do not see SUPER users."""
     statement = user_service.list_users_query(current_user, email=email)
-    return await apaginate(session, statement)  # type: ignore[arg-type,no-any-return]
+    return await apaginate(session, statement)  # type: ignore[no-any-return]
 
 
 @router.get("/me", response_model=UserPublic)
