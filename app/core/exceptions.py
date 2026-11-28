@@ -11,6 +11,7 @@ validation errors (422) it remains FastAPI's list of field errors so existing
 clients keep working.
 """
 
+import re
 import traceback
 from http import HTTPStatus
 from typing import Any
@@ -25,6 +26,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 logger = structlog.get_logger(__name__)
 
 PROBLEM_JSON = "application/problem+json"
+_SURROGATES = re.compile("[\ud800-\udfff]")
 
 
 class AppError(Exception):
@@ -108,7 +110,9 @@ async def app_error_handler(request: Request, exc: Exception) -> JSONResponse:
 
 
 async def http_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    if not isinstance(exc, StarletteHTTPException):  # pragma: no cover - registration guarantees type
+    if not isinstance(
+        exc, StarletteHTTPException
+    ):  # pragma: no cover - registration guarantees type
         raise exc
     return problem(
         status=exc.status_code,
@@ -118,15 +122,31 @@ async def http_exception_handler(request: Request, exc: Exception) -> JSONRespon
     )
 
 
+def _utf8_safe(value: Any) -> Any:
+    """Replace unpaired surrogates, which cannot be encoded in a response.
+
+    Validation errors echo the rejected input, including dictionary keys.
+    """
+    if isinstance(value, str):
+        return _SURROGATES.sub("\ufffd", value)
+    if isinstance(value, dict):
+        return {_utf8_safe(k): _utf8_safe(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_utf8_safe(item) for item in value]
+    return value
+
+
 async def validation_exception_handler(
     request: Request, exc: Exception
 ) -> JSONResponse:
-    if not isinstance(exc, RequestValidationError):  # pragma: no cover - registration guarantees type
+    if not isinstance(
+        exc, RequestValidationError
+    ):  # pragma: no cover - registration guarantees type
         raise exc
     return problem(
         status=422,
         title="Validation Error",
-        detail=exc.errors(),
+        detail=_utf8_safe(exc.errors()),
         instance=request.url.path,
     )
 

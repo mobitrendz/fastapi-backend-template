@@ -44,7 +44,7 @@ An enterprise-grade, async FastAPI template under active development. It provide
 - **Hardened HTTP**: request IDs, security headers (CSP, HSTS, nosniff, frame denial), optional trusted-host checks, GZip, proxy-aware client IPs.
 - **Transactional Email**: MJML templates (compiled HTML committed, autoescaped) sent via background tasks; Mailpit locally.
 - **Production-shaped Containers**: non-root image with a health check; migrations run as a separate `prestart` job; Traefik with health-checked routing; dev tooling isolated in the Compose override.
-- **Quality & Supply Chain**: Ruff, strict Mypy, Bandit, 178 tests (about 97% branch coverage) against real migrations, Schemathesis API fuzzing, an OpenAPI contract check, pip-audit, TruffleHog, CodeQL, Trivy, Dependabot, and signed GHCR images with SBOM and provenance.
+- **Quality & Supply Chain**: Ruff, strict Mypy, Bandit, 213 tests (about 97% branch coverage) against real migrations, Schemathesis API fuzzing, an OpenAPI contract check, pip-audit, TruffleHog, CodeQL, Trivy, Dependabot, and signed GHCR images with SBOM and provenance.
 - **AI-Assisted Development**: one rule set for all assistants in [AGENTS.md](AGENTS.md) (imported by [GEMINI.md](GEMINI.md)); see the [AI Development guide](docs/ai-development.md).
 
 ---
@@ -54,10 +54,10 @@ An enterprise-grade, async FastAPI template under active development. It provide
 The template follows a **Layered Modular Architecture**:
 
 1. **API Layer (`app/api`)**: Versioned routers (`/api/v1`) handling request validation, auth dependencies, and OpenAPI docs.
-2. **Service Layer (`app/services`)**: Business logic that orchestrates several CRUD operations (e.g. dashboard aggregation).
+2. **Service Layer (`app/services`)**: Business logic and authorization policy: authentication flows, user-management RBAC and dashboard aggregation.
 3. **CRUD Layer (`app/crud`)**: Atomic, reusable database operations.
 4. **Model Layer (`app/models`)**: SQLModel definitions used both as DB tables and as API DTOs.
-5. **Core Layer (`app/core`)**: Configuration, security, logging, and rate limiting.
+5. **Core Layer (`app/core`)**: Configuration, security, error format, email, logging, telemetry, and rate limiting.
 
 ```text
 app/
@@ -68,7 +68,7 @@ app/
 │       ├── router.py        # Mounts all v1 routers
 │       └── endpoints/       # login, users, todos, activities, dashboard, admin_dashboard
 ├── core/                    # config, security, exceptions, email, logger, telemetry, limiter
-├── crud/                    # user, todo, activity, system_log (no HTTP / authorization)
+├── crud/                    # user, todo, activity, system_log (no HTTP; only ToDo visibility rules)
 ├── db/                      # database.py, initial_data.py (seed), maintenance.py (retention)
 ├── email-templates/         # MJML sources (src/) and compiled HTML (build/)
 ├── middleware/              # request_context.py, activity_logger.py (pure ASGI)
@@ -90,11 +90,10 @@ See [docs/architecture.md](docs/architecture.md) for a deeper walkthrough.
 
 | Category | Key Dependencies | Purpose |
 | :--- | :--- | :--- |
-| **Core Framework** | `FastAPI`, `SQLModel`, `Pydantic Settings` | Async API development with unified data models and validated configuration. |
+| **Core Framework** | `FastAPI`, `SQLModel`, `Pydantic Settings`, `fastapi-pagination` | Async API development with unified data models and validated configuration. |
 | **Data Persistence** | `PostgreSQL 18`, `Alembic`, `psycopg[binary]` | Database engine, schema migrations, and the modern PostgreSQL driver. |
 | **Security** | `argon2-cffi`, `PyJWT`, `SlowAPI`, `Bandit` | Password hashing, typed JWTs, rate limiting, and security linting. |
 | **Observability** | `Structlog`, `prometheus-fastapi-instrumentator`, `OpenTelemetry`, `Sentry` | Structured logs, metrics, distributed tracing, and error tracking. |
-| **Resilience** | `Tenacity` | Retries for transient failures. |
 | **Email** | `emails`, `Jinja2`, MJML | Templated transactional email. |
 | **Testing** | `Pytest`, `pytest-asyncio`, `Testcontainers`, `Hypothesis`, `HTTPX`, Schemathesis | Async integration tests on real PostgreSQL, property-based tests, and API fuzzing. |
 | **Profiling** | `py-spy`, `Scalene` | CPU and memory profiling. |
@@ -235,7 +234,7 @@ For faster iteration, you can run the infrastructure in Docker and the API nativ
    ```bash
    docker compose up -d db pgadmin mailpit
    ```
-2. **Point `.env` at localhost**:
+2. **Check that `.env` points at localhost** (the defaults in `.env.example`):
    ```dotenv
    POSTGRES_SERVER="localhost"
    SMTP_HOST="localhost"
@@ -271,7 +270,7 @@ uv run ruff format .         # format
 
 ### Static Type Checking (Mypy)
 ```bash
-uv run mypy .
+uv run mypy app
 ```
 
 ### Security Analysis (Bandit)

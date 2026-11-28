@@ -1,5 +1,7 @@
+from typing import Annotated
+
 from fastapi import APIRouter, BackgroundTasks, Query, status
-from pydantic import EmailStr
+from pydantic import AfterValidator, EmailStr
 
 from app.api.deps import AllowSuper, AllowSuperOrAdmin
 from app.core import email as email_utils
@@ -8,6 +10,7 @@ from app.db.database import SessionDependency
 from app.models.admin_dashboard import AdminDashboardReport
 from app.models.generic import Message
 from app.models.system_log import SystemLogsPublic
+from app.models.validators import reject_unsupported_text
 from app.services import admin_dashboard as admin_dashboard_service
 
 router = APIRouter()
@@ -27,7 +30,7 @@ async def read_system_logs(
     session: SessionDependency,
     _current_user: AllowSuper,
     limit: int = Query(default=50, ge=1, le=500),
-    level: str | None = None,
+    level: Annotated[str | None, AfterValidator(reject_unsupported_text)] = None,
 ) -> SystemLogsPublic:
     """Recent system error logs (SUPER only)."""
     return await system_log_crud.get_system_logs(

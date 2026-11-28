@@ -1,6 +1,6 @@
 """Write the OpenAPI schema (the API contract) to stdout or a file.
 
-    uv run python scripts/export-openapi.py openapi.json
+uv run python scripts/export-openapi.py openapi.json
 """
 
 import json
@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.main import app  # noqa: E402
+from app.main import app
 
 
 def main() -> None:

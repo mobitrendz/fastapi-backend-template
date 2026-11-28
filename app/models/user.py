@@ -7,6 +7,8 @@ from pydantic import EmailStr, field_validator
 from sqlalchemy import DateTime, Index, column, func
 from sqlmodel import Field, Relationship, SQLModel
 
+from app.models.validators import TextInputModel
+
 
 def get_datetime_utc() -> datetime:
     return datetime.now(UTC)
@@ -30,7 +32,7 @@ class UserRole(StrEnum):
     USER = "user"  # End user
 
 
-class EmailNormalizedModel(SQLModel):
+class EmailNormalizedModel(TextInputModel):
     """Lower-cases and trims ``email`` so lookups are case-insensitive."""
 
     @field_validator("email", mode="before", check_fields=False)
@@ -80,7 +82,7 @@ class UserUpdate(UserUpdateMe):
     )
 
 
-class UpdatePassword(SQLModel):
+class UpdatePassword(TextInputModel):
     current_password: str = Field(min_length=8, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
 

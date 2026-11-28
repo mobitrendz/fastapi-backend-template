@@ -35,9 +35,11 @@ graph TD
 | :--- | :--- | :--- |
 | **API** (`app/api`) | Routing, request validation, auth dependencies (`deps.py`), response models | Thin. No business rules; never builds SQL beyond simple pagination. |
 | **Service** (`app/services`) | Business logic and policy: `auth.py` (login, lockout, tokens, password flows), `users.py` (RBAC policy), dashboards | Raises **domain exceptions** (`app.core.exceptions`), never `HTTPException`. |
-| **CRUD** (`app/crud`) | Atomic database operations | No authorization, no HTTP. |
+| **CRUD** (`app/crud`) | Atomic database operations | No HTTP. No authorization, except ToDo visibility (see below). |
 | **Model** (`app/models`) | SQLModel tables and DTOs (Create / Update / Public) | `app/models/__init__.py` registers every table for Alembic. |
-| **Core** (`app/core`) | Settings, security, error format, logging, tracing, rate limits | No imports from the layers above. |
+| **Core** (`app/core`) | Settings, security, error format, logging, tracing, rate limits | No imports from the layers above, except that the unhandled-error handler in `exceptions.py` writes to `system_log` through CRUD. |
+
+User-management authorization lives in `app/services/users.py`. ToDos have no service module: their endpoints call CRUD directly, and the visibility rules are in `app/crud/todo.py` (see [ADR 0004](adr/0004-rbac-policy-in-service-layer.md)).
 
 ## ❗ Error Handling
 
@@ -47,13 +49,13 @@ Services raise `AppError` subclasses (`BadRequestError`, `AuthenticationError`, 
 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "User not found", "instance": "/api/v1/users/…"}
 ```
 
-For `422` responses, `detail` is the list of field errors. Unhandled exceptions return a generic `500` and are written to the `system_log` table with the stack trace and request ID.
+For `422` responses, `detail` is the list of field errors. PostgreSQL cannot store NUL (`\u0000`) in text, and unpaired surrogates (such as `\ud800`) cannot be encoded as UTF-8. Request bodies and query filters containing them are rejected with `422` (`app/models/validators.py`); where the error echoes the input, surrogates are replaced with `U+FFFD`. A login username containing NUL gets the normal invalid-credentials response. Unhandled exceptions return a generic `500` and are written to the `system_log` table with the stack trace and request ID.
 
 ## 🔁 Request Lifecycle
 
-1. **RequestContextMiddleware** assigns or propagates `X-Request-ID`, binds it (and later `user_id` / `trace_id`) to every log line, and adds security headers (CSP, `nosniff`, `X-Frame-Options`, HSTS outside local).
+1. **RequestContextMiddleware** assigns or propagates `X-Request-ID`, binds it (and later `user_id` / `trace_id`) to every log line, and adds security headers (CSP, `nosniff`, `X-Frame-Options`, HSTS in `staging` and `production`).
 2. **TrustedHost / GZip / CORS** run when configured.
-3. **ActivityLoggerMiddleware** records one `user_activity` row *after* the response is sent. Probe, metrics and docs paths are skipped.
+3. **ActivityLoggerMiddleware** records one `user_activity` row *after* the response is sent. Probe, metrics and docs paths, and `OPTIONS` requests, are skipped.
 4. **Route + dependencies** authenticate the token (type, signature, `iss`/`aud`, `token_version`) and check the role.
 
 All middleware is pure ASGI (no `BaseHTTPMiddleware`).

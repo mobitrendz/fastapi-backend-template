@@ -41,6 +41,16 @@ Enterprise hardening release. Frontend clients should regenerate their API clien
 - MailCatcher replaced by Mailpit (UI on port 8025); Traefik dashboard is local-only at `http://traefik.fastapi-template.test`.
 - `pwdlib` replaced by `argon2-cffi` (used directly).
 
+### Fixed (unsupported text characters)
+- Unpaired surrogates (such as `\ud800`) in JSON request bodies crashed requests; they are now rejected with `422`. NUL is also rejected in password and token fields.
+- Text containing a NUL character (`\u0000`) in user or ToDo fields, the `?email=` and `?level=` filters or the login username returned 500; it is now rejected as a client error. Requests with `%00` in the path were missing from the audit trail; they are now recorded with the character escaped.
+
+### Maintenance
+- Removed the unused `tenacity` dependency; documented `DB_POOL_RECYCLE_SECONDS` and `EMAILS_FROM_NAME` in `.env.example`; fixed `mypy .` errors in the tests and Ruff hook failures; recorded the ToDo visibility exception in `AGENTS.md`.
+
+### Documentation
+- Brought the README and Zensical docs in line with the code: corrected the coverage threshold, release checklist, type-check and Scalene commands, HSTS scope and rate limits; removed the unused Tenacity from the tech stack; updated the site version and URL.
+
 ### Breaking changes
 - Removed: `GET /api/v1/`, `/api/v1/{user_name}`, `/getEnvironment`, `/checkDBConnection`, `/login/secure-data`, `POST /test-email/`.
 - Moved: `POST /test-email/` → `POST /api/v1/admin/dashboard/test-email` (SUPER only).

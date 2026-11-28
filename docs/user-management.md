@@ -85,7 +85,7 @@ Each token type is accepted only where it is expected. Every token also carries 
 - **Timing-safe login:** unknown emails are verified against a dummy hash built with the same Argon2 parameters, so response time does not reveal which emails exist.
 - **Password history:** a new password cannot match the current one or the last `PASSWORD_HISTORY_DEPTH` passwords. `GET /users/me/password-history` lists change timestamps (never hashes).
 - **Transparent rehash:** hashes made with older Argon2 parameters are upgraded on the next successful login.
-- **Rate limits:** 5/min on login and signup, 3/min on password recovery, 30/min on refresh.
+- **Rate limits:** 5/min on login, signup and password reset, 3/min on password recovery, 30/min on refresh.
 
 ## Password Recovery
 

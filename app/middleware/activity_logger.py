@@ -10,6 +10,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.crud.activity import create_activity
 from app.db import database
+from app.models.validators import NUL
 
 logger = structlog.get_logger(__name__)
 
@@ -44,6 +45,11 @@ class ActivityLoggerMiddleware:
             await self._record(scope, state, status_code)
 
     @staticmethod
+    def _storable(text: str, max_length: int) -> str:
+        """Escape NUL (e.g. from ``%00``) so the request is still audited."""
+        return text.replace(NUL, "\\x00")[:max_length]
+
+    @staticmethod
     async def _record(scope: Scope, state: dict[str, object], status_code: int) -> None:
         try:
             headers = dict(scope["headers"])
@@ -54,10 +60,12 @@ class ActivityLoggerMiddleware:
                     session=session,
                     user_id=getattr(user, "id", None),
                     method=scope["method"],
-                    path=scope["path"][:255],
+                    path=ActivityLoggerMiddleware._storable(scope["path"], 255),
                     status_code=status_code,
                     ip_address=client[0] if client else None,
-                    user_agent=headers.get(b"user-agent", b"").decode("latin-1")[:1000]
+                    user_agent=ActivityLoggerMiddleware._storable(
+                        headers.get(b"user-agent", b"").decode("latin-1"), 1000
+                    )
                     or None,
                 )
         except Exception as e:

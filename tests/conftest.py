@@ -8,7 +8,7 @@
 """
 
 import asyncio
-from collections.abc import AsyncGenerator, Callable, Coroutine
+from collections.abc import AsyncGenerator, Callable, Coroutine, Generator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -39,7 +39,7 @@ TABLES = ("todo_list", "password_history", "user_activity", "system_log", '"user
 
 
 @pytest.fixture(scope="session")
-def postgres_url() -> str:
+def postgres_url() -> Generator[str]:
     with PostgresContainer("postgres:18", driver="psycopg") as container:
         yield container.get_connection_url()
 

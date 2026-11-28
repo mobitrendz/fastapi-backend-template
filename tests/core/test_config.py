@@ -27,7 +27,7 @@ def make_settings(**overrides: Any) -> Settings:
         "ENVIRONMENT": "production",
     }
     values.update(overrides)
-    return Settings(_env_file=None, **values)  # type: ignore[call-arg]
+    return Settings(_env_file=None, **values)
 
 
 def test_parse_list():
@@ -76,7 +76,14 @@ def test_derived_values():
     assert make_settings(SMTP_HOST="smtp", EMAILS_FROM_EMAIL="a@b.co").emails_enabled
 
 
-@given(email=st.emails(), password=st.text(min_size=8, max_size=64))
+# NUL and surrogates are rejected (see tests/api/test_input_validation.py).
+VALID_CHARACTERS = st.characters(exclude_characters="\x00", exclude_categories=["Cs"])
+
+
+@given(
+    email=st.emails(),
+    password=st.text(VALID_CHARACTERS, min_size=8, max_size=64),
+)
 def test_user_create_normalizes_email(email: str, password: str):
     user = UserCreate(email=email.upper(), password=password, role=UserRole.USER)
     assert user.email == user.email.lower()

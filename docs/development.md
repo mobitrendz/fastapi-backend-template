@@ -42,14 +42,15 @@ Every variable is documented inline in [`.env.example`](https://github.com/mobit
 
 | Group | Key variables |
 | :--- | :--- |
-| Project | `ENVIRONMENT` (`local`, `ci`, `staging`, `production`), `PROJECT_NAME`, `STACK_NAME`, `FRONTEND_HOST` |
-| HTTP | `BACKEND_CORS_ORIGINS`, `ALLOWED_HOSTS` |
-| Auth | `SECRET_KEY` (`openssl rand -hex 32`), `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS`, `MAX_FAILED_LOGIN_ATTEMPTS`, `ACCOUNT_LOCKOUT_MINUTES`, `PASSWORD_HISTORY_DEPTH` |
+| Project | `ENVIRONMENT` (`local`, `ci`, `staging`, `production`), `PROJECT_NAME`, `STACK_NAME`, `DOMAIN`, `FRONTEND_HOST` |
+| HTTP | `API_V1_STR`, `BACKEND_CORS_ORIGINS`, `ALLOWED_HOSTS` |
+| Auth | `SECRET_KEY` (`openssl rand -hex 32`), `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS`, `EMAIL_RESET_TOKEN_EXPIRE_HOURS`, `ALGORITHM`, `JWT_ISSUER`, `JWT_AUDIENCE`, `MAX_FAILED_LOGIN_ATTEMPTS`, `ACCOUNT_LOCKOUT_MINUTES`, `PASSWORD_HISTORY_DEPTH` |
 | Super user | `SUPER_USER_NAME`, `SUPER_USER_EMAIL`, `SUPER_USER_PASSWORD` |
-| Database | `POSTGRES_*`, `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_STATEMENT_TIMEOUT_MS` |
-| Email | `SMTP_*`, `EMAILS_FROM_EMAIL` |
+| Database | `POSTGRES_*`, `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_RECYCLE_SECONDS`, `DB_STATEMENT_TIMEOUT_MS` |
+| pgAdmin (local only) | `PGADMIN_EMAIL`, `PGADMIN_PASSWORD` |
+| Email | `SMTP_*`, `EMAILS_FROM_EMAIL`, `EMAILS_FROM_NAME` |
 | Rate limiting | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_STORAGE_URI` |
-| Observability | `LOG_LEVEL`, `SENTRY_DSN`, `SENTRY_TRACES_SAMPLE_RATE`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `METRICS_ENABLED`, `AUDIT_RETENTION_DAYS` |
+| Observability | `LOG_LEVEL`, `SENTRY_DSN`, `SENTRY_TRACES_SAMPLE_RATE`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `METRICS_ENABLED`, `AUDIT_RETENTION_DAYS` |
 
 !!! warning "Secrets are validated"
     With `ENVIRONMENT=staging` or `production` the app refuses to start if `SECRET_KEY`, `POSTGRES_PASSWORD` or `SUPER_USER_PASSWORD` still hold a placeholder such as `changethis`, or if `SECRET_KEY` is shorter than 32 characters. In `local` and `ci` it only warns.
@@ -166,11 +167,17 @@ Coverage (branch-aware, minimum 90%) is reported on every run; configuration is 
 
 ### Property-based & API fuzzing
 - **Hypothesis** covers hashing and input normalisation (`tests/core`).
-- **Schemathesis** fuzzes the running API for server errors. CI does this in `docker-compose-test.yml`; locally:
+- **Schemathesis** fuzzes the running API for server errors. CI does this in `docker-compose-test.yml`. Run it only against a disposable database, because it creates, changes and deletes data. Locally:
   ```bash
   uvx schemathesis run http://localhost:8000/openapi.json --checks not_a_server_error \
-    -H "Authorization: Bearer <token>"
+    -H "Authorization: Bearer <token>" \
+    --exclude-path /api/v1/admin/dashboard/error-test \
+    --exclude-path /api/v1/login/logout \
+    --exclude-path /api/v1/users/password \
+    --exclude-path /api/v1/users/me \
+    --exclude-path-regex '/api/v1/users/\{id\}'
   ```
+  The excluded routes either fail on purpose or can revoke or change the token's own account, which leaves the rest of the run unauthenticated.
 
 ## 📧 Email Testing (Mailpit)
 
@@ -230,7 +237,7 @@ You can run all configured quality checks manually at any time:
 ```bash
 uv run prek run --all-files
 ```
-*Note: This command will execute Ruff, Mypy, Bandit, and Zensical build checks.*
+*Note: The hooks run whitespace, YAML and large-file checks, Ruff, Mypy, Bandit, a `uv lock` sync and a Zensical build.*
 
 ## 🔍 Type Checking
 
@@ -248,14 +255,9 @@ uv run bandit -c pyproject.toml -r app
 ```
 *Note: Bandit also runs as a Prek hook and in CI.*
 
-## 🤖 Gemini CLI
+## 🤖 AI Coding Assistants
 
-This project is optimized for AI-driven development.
-```bash
-# Research and modify
-gemini "Add a new endpoint to list users"
-```
-Refer to [`AGENTS.md`](https://github.com/mobitrendz/fastapi-backend-template/blob/master/AGENTS.md) for the project rules all AI assistants should follow.
+All assistants follow the same rules in [`AGENTS.md`](https://github.com/mobitrendz/fastapi-backend-template/blob/master/AGENTS.md). See [AI-Driven Development](ai-development.md).
 
 ## 📜 API Contract
 
@@ -284,14 +286,20 @@ uv run py-spy record -o profile.svg --pid <PID>
 uv run py-spy top --pid <PID>
 ```
 
+*On macOS, `py-spy` needs `sudo`.*
+
 ### 2. Deep Memory & CPU Analysis (Scalene)
 **Scalene** is a high-performance CPU, GPU, and memory profiler for Python that does a number of things other Python profilers do not and cannot do.
 
 #### Profile the FastAPI application
 ```bash
-uv run scalene --- -m fastapi run app/main.py
+# Send some requests, then stop the server with Ctrl+C to write the profile
+uv run scalene run -m uvicorn app.main:app
+
+# Open the line-by-line CPU and memory report
+uv run scalene view
 ```
-*Note: Scalene will open a web-based interface showing line-by-line CPU and memory usage.*
+*Note: `scalene run` saves the profile to `scalene-profile.json`. Use `uv run scalene view --cli` to read it in the terminal.*
 
 ## 📈 Observability & Monitoring
 
@@ -301,7 +309,7 @@ This project features enterprise-grade observability to monitor, debug, and opti
 We use the `prometheus-fastapi-instrumentator` to automatically collect and expose performance metrics for your FastAPI application.
 
 #### Accessing Metrics
-The metrics are automatically exposed by the application at:
+The metrics are exposed by the application (unless `METRICS_ENABLED=False`) at:
 - **Endpoint**: `http://localhost:8000/metrics`
 
 You can configure your Prometheus server to scrape this endpoint to generate real-time monitoring dashboards (e.g., in Grafana) to track:

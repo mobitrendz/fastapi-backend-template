@@ -8,6 +8,7 @@ from sqlalchemy import DateTime
 from sqlmodel import Field, SQLModel
 
 from app.models.user import get_datetime_utc, reject_explicit_null
+from app.models.validators import TextInputModel
 
 
 class ToDoStatus(StrEnum):
@@ -22,7 +23,7 @@ class ToDoPriority(StrEnum):
     LOW = "low"
 
 
-class ToDoListBase(SQLModel):
+class ToDoListBase(TextInputModel):
     title: str = Field(max_length=255)
     description: str | None = Field(default=None, max_length=1000)
     status: ToDoStatus = Field(default=ToDoStatus.PENDING)
@@ -37,7 +38,7 @@ class ToDoListCreate(ToDoListBase):
     pass
 
 
-class ToDoListUpdate(SQLModel):
+class ToDoListUpdate(TextInputModel):
     _required_not_null = field_validator("title", "status", "priority", mode="before")(
         reject_explicit_null
     )

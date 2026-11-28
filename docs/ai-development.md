@@ -4,35 +4,32 @@ icon: lucide/brain-circuit
 
 # AI-Driven Development
 
-This project is built to work seamlessly with AI coding assistants, specifically **Google Antigravity** and **Gemini CLI**.
+This project is built to work with AI coding assistants, including **Gemini CLI**, **Google Antigravity**, **Claude Code**, **Codex** and **GitHub Copilot**. They all follow one rule set, `AGENTS.md`, so the guidance does not depend on the tool you choose.
 
-## 🤖 Google Antigravity
-Google Antigravity serves as your primary AI coding collaborator. It is optimized for:
-- **Implementation**: Generating features, refactoring code, and writing tests.
-- **Review**: Proactive code analysis and pull request review.
-- **Maintenance**: Automated documentation and repository housekeeping.
+## 🤖 Using an Assistant
 
-## 🤖 Gemini CLI
-The Gemini CLI is an AI-powered autonomous agent designed for rapid, surgical engineering within this project.
+Assistants are useful for implementation and tests, code review, and keeping documentation current. Review and test their changes like any other code.
 
-### Core Benefits:
-- **Autonomous Engineering**: Use the CLI to research the codebase, plan complex changes, and execute focused edits.
-- **Context Awareness**: Leverages repository guidance (`AGENTS.md`, imported by `GEMINI.md`), existing code patterns, and test suites to ensure changes adhere to project standards.
-- **Automated Validation**: Integrated workflows for running tests and linters immediately after any AI-initiated modification.
-
-### Getting Started with Gemini CLI
-To interact with this project:
+### Example: Gemini CLI
 
 ```bash
 # Start an interactive session
 gemini
 
-# Sandbox - Restrict access strictly to the current project directory
-gemini --sandbox seatbelt
+# Run tool calls in a sandbox
+gemini --sandbox
 
 # Example directive
 > "Add a new CRUD endpoint for 'Products' following the existing user pattern"
 ```
 
 ## 🧠 Architectural Mandates (`AGENTS.md`)
-`AGENTS.md` in the project root holds the rules every AI assistant (and every human) follows: layering, migrations, DTOs, error handling, security conventions and the definition of done. `GEMINI.md` imports it for Gemini CLI, and most other assistants read `AGENTS.md` directly.
+`AGENTS.md` in the project root holds the rules every AI assistant (and every human) follows: layering, migrations, DTOs, error handling, security conventions and the definition of done. `GEMINI.md` imports it for Gemini CLI; many other assistants read `AGENTS.md` directly.
+
+## ✅ Definition of Done
+
+Before accepting a change, check that:
+
+1. `uv run prek run --all-files` and `uv run pytest` pass (coverage ≥ 90%).
+2. `openapi.json` is regenerated if routes or schemas changed.
+3. `docs/` and `release-notes.md` are updated, with an ADR for significant decisions.

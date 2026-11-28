@@ -15,6 +15,7 @@ from app.models.user import (
     UserCreate,
     UserUpdate,
 )
+from app.models.validators import NUL
 
 
 async def create_user(*, session: AsyncSession, user_create: UserCreate) -> User:
@@ -32,6 +33,8 @@ async def get_user_by_id(*, session: AsyncSession, id: uuid.UUID) -> User | None
 
 
 async def get_user_by_email(*, session: AsyncSession, email: str) -> User | None:
+    if NUL in email:  # cannot be stored, so cannot match (e.g. the login form)
+        return None
     statement = select(User).where(func.lower(User.email) == email.strip().lower())
     result = await session.execute(statement)
     return result.scalars().first()

@@ -11,8 +11,8 @@ These rules apply to every AI assistant working in this repository (Gemini CLI, 
 | Layer | Path | Rule |
 | :--- | :--- | :--- |
 | API | `app/api` | Thin handlers. Register routers in `app/api/v1/router.py`. Use `Annotated` dependencies (`SessionDependency`, `CurrentUser`, `AllowSuper`, …). |
-| Service | `app/services` | Business logic and **all authorization policy** (`app/services/users.py`). Raise `app.core.exceptions.AppError` subclasses, **never `HTTPException`**. |
-| CRUD | `app/crud` | Atomic DB operations. No authorization, no HTTP. |
+| Service | `app/services` | Business logic and **authorization policy** (`app/services/users.py`; see the ToDo exception under CRUD). Raise `app.core.exceptions.AppError` subclasses, **never `HTTPException`**. |
+| CRUD | `app/crud` | Atomic DB operations. No authorization, no HTTP. Exception: ToDo visibility is filtered by one query helper in `app/crud/todo.py` ([ADR 0004](docs/adr/0004-rbac-policy-in-service-layer.md)). |
 | Models | `app/models` | SQLModel tables and DTOs. Register new tables in `app/models/__init__.py`. |
 | Core | `app/core` | Config, security, exceptions, email, logging, telemetry. |
 
@@ -20,7 +20,7 @@ These rules apply to every AI assistant working in this repository (Gemini CLI, 
 - **Async everywhere**: `AsyncSession`; never block the event loop. Blocking work (SMTP, CPU-heavy tasks) goes in `BackgroundTasks` or a worker.
 - **Schema changes only via Alembic**: `uv run alembic revision --autogenerate -m "…"`, review the script, and make `downgrade()` work (drop enum types too). Never call `create_all()`. `alembic check` must pass.
 - **Primary keys** `uuid.UUID` (v4). **Timestamps** `DateTime(timezone=True)` with `datetime.now(UTC)`; include `created_at` and `updated_at`.
-- **DTOs**: separate `Create` / `Update` / `Public` models; never return table models with secrets (`hashed_password`, `token_version`, lockout fields). In `Update` models, use `reject_explicit_null` for NOT NULL columns.
+- **DTOs**: separate `Create` / `Update` / `Public` models; never return table models with secrets (`hashed_password`, `token_version`, lockout fields). In `Update` models, use `reject_explicit_null` for NOT NULL columns. Request models with client text inherit `TextInputModel`; text query parameters use `reject_unsupported_text` (`app/models/validators.py`).
 - **Lists are paginated**: use `app.models.pagination.Page` (bounded `page`/`size`) or bounded `skip`/`limit`.
 - **Errors**: RFC 9457 Problem Details via `app/core/exceptions.py`. Keep `detail` a human-readable string.
 - **Security**: hash with `app.core.security.hash_password`; create tokens only with the helpers in `app/core/security.py` (typed tokens with `token_version`); add rate limits (`@limiter.limit`) to unauthenticated endpoints; never log secrets or tokens.

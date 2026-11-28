@@ -1,7 +1,9 @@
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Query, status
 from fastapi_pagination.ext.sqlmodel import apaginate
+from pydantic import AfterValidator
 
 from app.api.deps import AllowAnyRole, AllowSuperOrAdmin, CurrentUser
 from app.core import email as email_utils
@@ -17,6 +19,7 @@ from app.models.user import (
     UserUpdate,
     UserUpdateMe,
 )
+from app.models.validators import reject_unsupported_text
 from app.services import auth as auth_service
 from app.services import users as user_service
 
@@ -48,9 +51,11 @@ async def create_user(
 async def read_users(
     session: SessionDependency,
     current_user: AllowSuperOrAdmin,
-    email: str | None = Query(
-        default=None, description="Exact (case-insensitive) match"
-    ),
+    email: Annotated[
+        str | None,
+        Query(description="Exact (case-insensitive) match"),
+        AfterValidator(reject_unsupported_text),
+    ] = None,
 ) -> Page[UserPublic]:
     """List users. ADMINs do not see SUPER users."""
     statement = user_service.list_users_query(current_user, email=email)

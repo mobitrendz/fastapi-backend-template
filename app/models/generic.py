@@ -3,6 +3,8 @@ from typing import Any
 from pydantic import EmailStr, Field
 from sqlmodel import SQLModel
 
+from app.models.validators import TextInputModel
+
 
 class Message(SQLModel):
     message: str = Field(..., description="A human-readable success or status message")
@@ -32,15 +34,15 @@ class Token(SQLModel):
     )
 
 
-class RefreshTokenRequest(SQLModel):
+class RefreshTokenRequest(TextInputModel):
     refresh_token: str
 
 
-class PasswordRecoveryRequest(SQLModel):
+class PasswordRecoveryRequest(TextInputModel):
     email: EmailStr
 
 
-class NewPassword(SQLModel):
+class NewPassword(TextInputModel):
     token: str
     new_password: str = Field(min_length=8, max_length=128)
 

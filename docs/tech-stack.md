@@ -24,13 +24,13 @@ This document provides a comprehensive overview of the technologies, tools, and 
 - 🚦 **SlowAPI** — Advanced rate limiting to protect endpoints from automated abuse.
 - 🛡️ **Bandit** — Automated security linting to identify and mitigate vulnerabilities.
 
-## 📊 Observability & Resilience
+## 📊 Observability
 - 🪵 **Structlog** — High-performance structured logging for deep system visibility.
 - 📈 **Prometheus** — Real-time metrics instrumentation for monitoring system health.
 - 🎯 **Sentry SDK** — Proactive error tracking and performance monitoring with native FastAPI integration.
 - 🔭 **OpenTelemetry** — Distributed tracing for requests and SQL queries, exported over OTLP.
 - ✨ **Rich** — Beautiful console formatting and traceback visualization for local development.
-- 🔄 **Tenacity** — Sophisticated retry logic for handling transient operational failures.
+- 🖥️ **psutil** — Host CPU, memory, disk and uptime figures for the SUPER dashboard.
 
 ## 📧 Email & Templating
 - ✉️ **Emails** — Simplifies sending emails with custom headers and attachments.
@@ -43,8 +43,7 @@ This document provides a comprehensive overview of the technologies, tools, and 
 - 🧭 **Traefik** — Reverse proxy with health-checked routing (stable `.test` URLs locally).
 - 📥 **Mailpit** — SMTP server and web UI for capturing and inspecting emails during development.
 - 🦀 **Zensical** — Ultra-fast, Rust-powered documentation generator for this project.
-- 🤖 **Google Antigravity** — AI coding collaborator for implementation, review, documentation, and repository maintenance.
-- 🤖 **Gemini CLI** — AI-powered autonomous agent for rapid, surgical engineering.
+- 🤖 **AI coding assistants** — Gemini CLI, Google Antigravity, Claude Code, Codex, Copilot and others, all following [`AGENTS.md`](ai-development.md).
 
 ## 🧪 Quality Assurance
 - 🧪 **Pytest & Coverage** — Mature testing framework with detailed coverage reporting.
