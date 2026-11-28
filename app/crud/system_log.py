@@ -1,11 +1,12 @@
 import uuid
-from typing import Any, cast
+from typing import Any
 
-from sqlalchemy import desc
+from sqlalchemy import String, cast
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import func, select
+from sqlmodel import col, or_, select
+from sqlmodel.sql.expression import SelectOfScalar
 
-from app.models.system_log import SystemLog, SystemLogsPublic
+from app.models.system_log import SystemLog
 
 
 async def create_system_log(
@@ -36,23 +37,22 @@ async def create_system_log(
     return db_log
 
 
-async def get_system_logs(
-    *, session: AsyncSession, limit: int = 50, level: str | None = None
-) -> SystemLogsPublic:
-    statement = (
-        select(SystemLog).order_by(desc(cast(Any, SystemLog.created_at))).limit(limit)
+def system_logs_query(
+    *, level: str | None = None, search: str | None = None
+) -> SelectOfScalar[SystemLog]:
+    """Newest first; ``id`` breaks ties so that pages never overlap."""
+    statement = select(SystemLog).order_by(
+        col(SystemLog.created_at).desc(), col(SystemLog.id).desc()
     )
     if level:
         statement = statement.where(SystemLog.level == level)
-
-    count_statement = select(func.count()).select_from(SystemLog)
-    if level:
-        count_statement = count_statement.where(SystemLog.level == level)
-
-    result = await session.execute(statement)
-    logs = result.scalars().all()
-
-    count_result = await session.execute(count_statement)
-    total_count = count_result.scalar() or 0
-
-    return SystemLogsPublic(data=list(logs), count=total_count)
+    if search:
+        # autoescape: "%" and "_" in the search term are literal characters
+        statement = statement.where(
+            or_(
+                col(SystemLog.message).icontains(search, autoescape=True),
+                col(SystemLog.path).icontains(search, autoescape=True),
+                cast(col(SystemLog.user_id), String).icontains(search, autoescape=True),
+            )
+        )
+    return statement

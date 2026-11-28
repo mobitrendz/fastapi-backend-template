@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Query, status
+from fastapi_pagination.ext.sqlmodel import apaginate
 from pydantic import AfterValidator, EmailStr
 
 from app.api.deps import AllowSuper, AllowSuperOrAdmin
@@ -9,7 +10,8 @@ from app.crud import system_log as system_log_crud
 from app.db.database import SessionDependency
 from app.models.admin_dashboard import AdminDashboardReport
 from app.models.generic import Message
-from app.models.system_log import SystemLogsPublic
+from app.models.pagination import Page
+from app.models.system_log import SystemLogPublic
 from app.models.validators import reject_unsupported_text
 from app.services import admin_dashboard as admin_dashboard_service
 
@@ -25,17 +27,23 @@ async def read_admin_dashboard_stats(
     return await admin_dashboard_service.get_admin_dashboard_stats(session)
 
 
-@router.get("/logs", response_model=SystemLogsPublic)
+@router.get("/logs", response_model=Page[SystemLogPublic])
 async def read_system_logs(
     session: SessionDependency,
     _current_user: AllowSuper,
-    limit: int = Query(default=50, ge=1, le=500),
     level: Annotated[str | None, AfterValidator(reject_unsupported_text)] = None,
-) -> SystemLogsPublic:
-    """Recent system error logs (SUPER only)."""
-    return await system_log_crud.get_system_logs(
-        session=session, limit=limit, level=level
-    )
+    q: Annotated[
+        str | None,
+        Query(
+            max_length=200,
+            description="Case-insensitive search in message, path and user ID",
+        ),
+        AfterValidator(reject_unsupported_text),
+    ] = None,
+) -> Page[SystemLogPublic]:
+    """System error logs, newest first (SUPER only)."""
+    statement = system_log_crud.system_logs_query(level=level, search=q)
+    return await apaginate(session, statement)  # type: ignore[no-any-return]
 
 
 @router.get("/error-test")
