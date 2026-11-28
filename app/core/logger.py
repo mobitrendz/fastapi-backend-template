@@ -1,52 +1,73 @@
+"""Structured logging.
+
+- ``local``: colourised console output for humans.
+- every other environment (and under pytest): one JSON object per line.
+
+Both structlog and standard-library loggers (uvicorn, sqlalchemy, ...) go
+through the same processor chain, and values bound with
+``structlog.contextvars`` (``request_id``, ``trace_id``, ``user_id``) are
+included in every line.
+"""
+
 import logging
 import sys
 from typing import Any
 
 import structlog
-from rich.console import Console
-from rich.logging import RichHandler
 
 from app.core.config import settings
 
 
+def _use_console_renderer() -> bool:
+    return settings.ENVIRONMENT == "local" and "pytest" not in sys.modules
+
+
 def setup_logging() -> None:
-    processors: list[Any] = [
-        structlog.processors.add_log_level,
-        structlog.processors.TimeStamper(fmt="iso"),
+    shared_processors: list[Any] = [
+        structlog.contextvars.merge_contextvars,
+        structlog.stdlib.add_log_level,
+        structlog.stdlib.add_logger_name,
+        structlog.processors.TimeStamper(fmt="iso", utc=True),
         structlog.processors.StackInfoRenderer(),
-        structlog.processors.format_exc_info,
     ]
 
-    if settings.ENVIRONMENT == "local" and "pytest" not in sys.modules:
-        processors.append(structlog.dev.ConsoleRenderer())
+    renderer: Any
+    if _use_console_renderer():
+        renderer = structlog.dev.ConsoleRenderer()
     else:
-        processors.append(structlog.processors.JSONRenderer())
+        shared_processors.append(structlog.processors.format_exc_info)
+        renderer = structlog.processors.JSONRenderer()
 
     structlog.configure(
-        processors=processors,
-        context_class=dict,
-        logger_factory=structlog.PrintLoggerFactory(),
-        wrapper_class=structlog.BoundLogger,
+        processors=[
+            *shared_processors,
+            structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
+        ],
+        logger_factory=structlog.stdlib.LoggerFactory(),
+        wrapper_class=structlog.stdlib.BoundLogger,
         cache_logger_on_first_use=True,
     )
 
-    # Re-direct standard library logging to structlog/rich
-    root_logger = logging.getLogger()
+    formatter = structlog.stdlib.ProcessorFormatter(
+        foreign_pre_chain=shared_processors,
+        processors=[
+            structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+            renderer,
+        ],
+    )
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(formatter)
 
-    if settings.ENVIRONMENT == "local" and "pytest" not in sys.modules:
-        # Use RichHandler for beautiful local console output
-        rich_handler = RichHandler(
-            console=Console(force_terminal=True),
-            rich_tracebacks=True,
-            markup=True,
-        )
-        root_logger.addHandler(rich_handler)
-        root_logger.setLevel(logging.INFO)
-    else:
-        handler = logging.StreamHandler(sys.stdout)
-        formatter = structlog.stdlib.ProcessorFormatter(
-            processor=structlog.processors.JSONRenderer()
-        )
-        handler.setFormatter(formatter)
-        root_logger.addHandler(handler)
-        root_logger.setLevel(logging.INFO)
+    root_logger = logging.getLogger()
+    root_logger.handlers.clear()
+    root_logger.addHandler(handler)
+    root_logger.setLevel(settings.LOG_LEVEL)
+
+    # Route uvicorn's loggers through the root handler instead of their own.
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        uv_logger = logging.getLogger(name)
+        uv_logger.handlers.clear()
+        uv_logger.propagate = True
+
+    # Quieten noisy libraries.
+    logging.getLogger("httpx").setLevel(logging.WARNING)

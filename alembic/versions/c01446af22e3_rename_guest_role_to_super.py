@@ -1,7 +1,7 @@
 """rename guest role to super
 
 Revision ID: c01446af22e3
-Revises: 2f30471845e6
+Revises: 2b7f9d8c1a34
 Create Date: 2026-05-09 18:40:28.582355
 
 """
@@ -12,7 +12,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "c01446af22e3"
-down_revision: str | Sequence[str] | None = "2f30471845e6"
+down_revision: str | Sequence[str] | None = "2b7f9d8c1a34"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

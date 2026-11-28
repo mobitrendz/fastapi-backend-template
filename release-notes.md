@@ -1,5 +1,71 @@
 # Release Notes
 
+## [Unreleased]
+
+### Changed
+- Docs: added Claude Code setup, project instructions, commands and secret protection to the AI-Driven Development page.
+
+## [0.3.0] - 2026-11-27
+
+Enterprise hardening release. Frontend clients should regenerate their API client from `openapi.json`; see **Breaking changes**.
+
+### Fixed
+- `GET /api/v1/users`, `/todos` and `/activities` without a trailing slash were answered by a catch-all welcome route.
+- Every email crashed: the compiled templates were never committed (`build/` was git-ignored).
+- Password recovery had no endpoint to consume the reset token.
+- ADMIN users could create SUPER and ADMIN accounts through `POST /users/`.
+- `/test-email/` was unauthenticated (an open mail relay).
+- The timing-attack dummy hash used different Argon2 parameters than real hashes.
+- Alembic printed the database URL, including the password.
+- Deleting a user who owned todos failed with a 500 (no `ON DELETE CASCADE`).
+- Changing an email to one already in use returned 500; emails are now case-insensitive and unique.
+- Explicit `null` on required PATCH fields, and huge `page`/`skip` values, returned 500 (found by Schemathesis).
+- SMTP sending blocked the event loop; email is now sent in background tasks.
+- Rate limiting saw the proxy IP instead of the client (proxy headers are now trusted from Traefik only).
+- The `prestart` job never seeded the super user (`initial_data` had no entry point).
+- The initial migration's downgrade left the `userrole` enum behind.
+- The new-account email template printed the user's password.
+
+### Added
+- Refresh tokens (`POST /login/refresh-token`), logout everywhere (`POST /login/logout`), password reset (`POST /login/reset-password`).
+- Token revocation via `token_version`; typed tokens (`typ`) with `iss`, `aud` and `jti` claims.
+- Account lockout, password reuse prevention (history), transparent Argon2 rehash.
+- `GET/PATCH /users/me`; `GET /users?email=` filter; todo pagination (`skip`, `limit`; `count` is now the total).
+- RFC 9457 Problem Details for all errors (`application/problem+json`).
+- `/health/live` and `/health/ready` probes; request IDs (`X-Request-ID`); security headers; optional `TrustedHostMiddleware`; GZip.
+- OpenTelemetry tracing (opt-in), JSON logs for all loggers, configurable `LOG_LEVEL` and Sentry sampling.
+- Settings validation: the app refuses to start with placeholder secrets in staging or production.
+- Audit retention job (`python -m app.db.maintenance`), DB pool and statement-timeout settings.
+- CI: Python 3.12 and 3.13 matrix, Schemathesis fuzzing, production-stack smoke test, pip-audit, TruffleHog, CodeQL, Trivy, signed GHCR releases with SBOM and provenance, Dependabot.
+- Docs: operations runbook, ADRs, `AGENTS.md`; CODEOWNERS, PR and issue templates.
+
+### Changed
+- Service layer owns business rules and RBAC policy; CRUD no longer raises HTTP errors.
+- Tests rewritten by feature (178 tests, about 97% branch coverage) and run against real Alembic migrations with `alembic check`.
+- Docker: non-root user, pinned `uv`, Debian trixie base, `HEALTHCHECK`, no migrations on container start. The base Compose file is production-shaped; dev tooling lives in the override.
+- MailCatcher replaced by Mailpit (UI on port 8025); Traefik dashboard is local-only at `http://traefik.fastapi-template.test`.
+- `pwdlib` replaced by `argon2-cffi` (used directly).
+
+### Fixed (unsupported text characters)
+- Unpaired surrogates (such as `\ud800`) in JSON request bodies crashed requests; they are now rejected with `422`. NUL is also rejected in password and token fields.
+- Text containing a NUL character (`\u0000`) in user or ToDo fields, the `?email=` and `?level=` filters or the login username returned 500; it is now rejected as a client error. Requests with `%00` in the path were missing from the audit trail; they are now recorded with the character escaped.
+
+### Maintenance
+- Removed the unused `tenacity` dependency; documented `DB_POOL_RECYCLE_SECONDS` and `EMAILS_FROM_NAME` in `.env.example`; fixed `mypy .` errors in the tests and Ruff hook failures; recorded the ToDo visibility exception in `AGENTS.md`.
+
+### Documentation
+- Brought the README and Zensical docs in line with the code: corrected the coverage threshold, release checklist, type-check and Scalene commands, HSTS scope and rate limits; removed the unused Tenacity from the tech stack; updated the site version and URL.
+
+### Breaking changes
+- Removed: `GET /api/v1/`, `/api/v1/{user_name}`, `/getEnvironment`, `/checkDBConnection`, `/login/secure-data`, `POST /test-email/`.
+- Moved: `POST /test-email/` → `POST /api/v1/admin/dashboard/test-email` (SUPER only).
+- `GET /users/byID/{id}` → `GET /users/{id}`; `GET /users/byEmail/{email}` → `GET /users/?email=`.
+- `POST /login/password-recovery/{email}` → `POST /login/password-recovery` with `{"email": ...}`.
+- `POST /users/`, `/todos/` and `/login/signup` return `201`; duplicate emails return `409`.
+- Changing a password signs out all sessions; clients must log in again.
+- Error bodies gained `type`, `title`, `status` and `instance` (`detail` is unchanged).
+- Requires `alembic upgrade head` (new migration `79688bc4b3cc`). Existing emails are lower-cased; the migration fails if two accounts differ only by letter case.
+
 ## [0.2.0] - 2026-05-07
 
 ### Added

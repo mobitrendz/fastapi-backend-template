@@ -1,26 +1,39 @@
+# Local development additions (loaded automatically by `docker compose up`).
 services:
   traefik:
+    command:
+      - "--providers.file.filename=/etc/traefik/dynamic.yml"
+      - "--entrypoints.web.address=:80"
+      - "--api.dashboard=true"
     volumes:
       - ./traefik/dynamic.local.yml:/etc/traefik/dynamic.yml:ro
 
-  backend:
-    # Enable Hot Reload by mounting local source code
+  db:
+    ports:
+      - "5432:5432"
+
+  prestart:
     volumes:
+      # Pick up new migrations without rebuilding the image
+      - ./app:/app/app
+      - ./alembic:/app/alembic
+
+  backend:
+    command: ["fastapi", "dev", "app/main.py", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    volumes:
+      # Hot reload from local source
       - ./app:/app/app
       - ./scripts:/app/scripts
       - ./alembic:/app/alembic
-    # Override production 'run' with development 'dev'
-    ports:
-      - "8000:8000"
-    command: ["fastapi", "dev", "app/main.py", "--host", "0.0.0.0", "--port", "8000"]
-    env_file:
-      - .env
     environment:
-      - WATCHFILES_FORCE_POLLING=true
+      WATCHFILES_FORCE_POLLING: "true"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
 
   pgadmin:
-    image: dpage/pgadmin4:latest
-    container_name: pgadmin_ui
+    image: dpage/pgadmin4:9
     env_file:
       - .env
     environment:
@@ -35,11 +48,14 @@ services:
     depends_on:
       - db
 
-  mailcatcher:
-    image: schickling/mailcatcher
+  mailpit:
+    image: axllent/mailpit:v1.27
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
     networks:
       - default
       - proxy
     ports:
-      - "1080:1080"
-      - "1025:1025"
+      - "8025:8025" # Web UI
+      - "1025:1025" # SMTP

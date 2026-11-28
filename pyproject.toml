@@ -1,30 +1,39 @@
 [project]
 name = "fastapi-backend-template"
-version = "0.1.0"
+version = "0.3.0"
 description = "High-performance, AI-optimized enterprise backend template built with FastAPI, SQLModel, and PostgreSQL."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "alembic>=1.18.4", # For database migrations, allowing for version control of the database schema and easy application of changes across different environments.
-    "fastapi[standard]>=0.135.2", # For building the API with FastAPI
-    "psycopg[binary]>=3.3.3", # For PostgreSQL database connectivity
-    "pwdlib[argon2]>=0.3.0", # For password hashing
-    "pydantic-settings>=2.13.1", # For managing application settings with validation
-    "pydantic[email]>=2.12.5", # For email validation in user models
-    "pyjwt>=2.12.1", # For JSON Web Token (JWT) handling, used for authentication and authorization in the application
-    "sqlmodel>=0.0.37", # For SQLAlchemy-based ORM with Pydantic models, providing an easy way to define database models and perform CRUD operations
-    "tenacity>=9.1.4", # For retrying operations with exponential backoff, useful for handling transient errors in database connections or external API calls
-    "structlog>=25.1.0", # For structured logging, allowing for better log management and analysis
-    "prometheus-fastapi-instrumentator>=7.0.2", # For Prometheus metrics instrumentation, enabling monitoring of the application's performance and behavior
-    "slowapi>=0.1.9", # For rate limiting, helping to protect the application from abuse and ensure fair usage
-    "fastapi-pagination>=0.12.34", # For pagination support in API endpoints, making it easier to handle large datasets and improve performance
-    "python-multipart>=0.0.22", # For handling multipart form data, useful for file uploads and form submissions in the API
-    "pydantic-extra-types>=2.11.1", # For additional Pydantic types, providing more options for data validation and serialization in the application
-    "sentry-sdk[fastapi]>=2.56.0", # For error tracking and monitoring in the application
-    "jinja2>=3.1.6",
+    # Web framework & data
+    "fastapi[standard]>=0.135.2",
+    "sqlmodel>=0.0.37",
+    "pydantic-settings>=2.13.1",
+    "pydantic[email]>=2.12.5",
+    "pydantic-extra-types>=2.11.1",
+    "python-multipart>=0.0.22",
+    "fastapi-pagination>=0.12.34",
+    # Database
+    "alembic>=1.18.4",
+    "psycopg[binary]>=3.3.3",
+    # Security
+    "argon2-cffi>=25.1.0",
+    "pyjwt>=2.12.1",
+    "slowapi>=0.1.9",
+    # Email
     "emails>=1.1.1",
     "email-validator>=2.3.0",
+    "jinja2>=3.1.6",
+    # Observability
+    "structlog>=25.1.0",
     "rich>=14.3.3",
+    "prometheus-fastapi-instrumentator>=7.0.2",
+    "sentry-sdk[fastapi]>=2.56.0",
+    "opentelemetry-api>=1.45.2",
+    "opentelemetry-sdk>=1.45.2",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.2",
+    "opentelemetry-instrumentation-fastapi>=0.66b2",
+    "opentelemetry-instrumentation-sqlalchemy>=0.66b2",
     "psutil>=7.2.2",
 ]
 
@@ -51,7 +60,6 @@ dev = [
     "prek",
     "py-spy>=0.4.2",
     "scalene>=2.2.1",
-    "types-passlib>=1.7.7.20260211",     # Type stubs for password hashing (helps Mypy)
     "types-psutil>=7.2.2.20260508",
     "zensical>=0.0.34", # High-performance documentation generator (Rust-powered)
 ]
@@ -70,6 +78,12 @@ lint.select = [
     "UP",   # pyupgrade
     "ARG001", # unused arguments
     "S",    # bandit security
+    "ASYNC", # flake8-async
+    "DTZ",  # naive datetime usage
+    "RUF",  # ruff-specific rules
+    "SIM",  # simplifications
+    "PT",   # pytest style
+    "PERF", # performance anti-patterns
 ]
 lint.ignore = ["E501"] # Line too long (handled by formatter)
 
@@ -107,7 +121,11 @@ disable_error_code = ["no-untyped-def", "no-untyped-call"]
 [tool.pytest]
 addopts = [
     "--cov=app",
-    "--cov-report=term-missing",
+    "--cov-report=term",
+]
+filterwarnings = [
+    # Local/CI settings intentionally use placeholder secrets.
+    "ignore:The value of .* is \"changethis\":UserWarning",
 ]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
@@ -115,22 +133,22 @@ asyncio_mode = "strict"
 asyncio_default_test_loop_scope = "session"
 asyncio_default_fixture_loop_scope = "session"
 
-[tool.ty.environment]
-python = ".venv/bin/python"
-python-version = "3.12"
-# Add this to ensure ty looks in the site-packages where the stubs live
-extra-paths = [".venv/lib/python3.12/site-packages"]
+[tool.coverage.run]
+source = ["app"]
+branch = true
+# SQLAlchemy's asyncio layer runs on greenlets; without this coverage misses
+# every line executed after the first database await.
+concurrency = ["greenlet", "thread"]
 
-[tool.ty.analysis]
-# PRO TIP: For FastAPI and PyJWT, "replace-imports-with-any" is often better.
-# It ensures that 'ty' doesn't cause cascading errors in your auth/route logic.
-replace-imports-with-any = ["jwt.**", "fastapi.**"]
-
-[tool.ruff.lint.extend-per-file-ignores]
-"tests/**/*.py" = ["S101"]
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90
+exclude_also = ["if __name__ == .__main__.:", "pragma: no cover"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S106"]  # Ignore hardcoded password checks in the tests directory
+# Asserts and hard-coded test passwords are expected in tests
+"tests/**/*.py" = ["S101", "S105", "S106"]
 
 [tool.bandit]
 exclude_dirs = ["tests", "alembic"]
