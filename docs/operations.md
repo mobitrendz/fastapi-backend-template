@@ -51,7 +51,7 @@ docker compose run --rm prestart python -m app.db.maintenance --days 30
 | Unlock a locked account | Wait `ACCOUNT_LOCKOUT_MINUTES`, or have the user reset their password | Counter and lock cleared |
 | Rotate `SECRET_KEY` | Deploy a new value | **All** tokens become invalid and everyone must sign in again |
 | Rotate database password | Update the secret, then restart `prestart` and `backend` | – |
-| Investigate a 500 | SUPER: `GET /api/v1/admin/dashboard/logs?level=ERROR` (stack trace, path, request ID) | – |
+| Investigate a 500 | SUPER: `GET /api/v1/admin/dashboard/logs` (paginated with `page`/`size`, search with `q`; stack trace, path and `request_id`) | – |
 | Verify alerting | SUPER: `GET /api/v1/admin/dashboard/error-test` | Produces a deliberate 500 |
 | Verify SMTP | SUPER: `POST /api/v1/admin/dashboard/test-email?email_to=…` | Sends a test email |
 
