@@ -2,15 +2,16 @@ name: Test Coverage
 
 on:
   push:
-    branches:
-      - master
-      - stage
-      - develop
+    branches: [master, stage, develop]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   coverage:
@@ -18,45 +19,34 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
       FRONTEND_HOST: http://localhost:5173
       ENVIRONMENT: ci
       PROJECT_NAME: FastAPI Backend Template
       STACK_NAME: fastapi-backend-template-ci
-      API_V1_STR: /api/v1
-      SECRET_KEY: ci-test-secret-key
-      ALGORITHM: HS256
-      ACCESS_TOKEN_EXPIRE_MINUTES: 30
-      EMAIL_RESET_TOKEN_EXPIRE_HOURS: 48
+      SECRET_KEY: ci-test-secret-key-not-for-production
       SUPER_USER_NAME: CI Admin
       SUPER_USER_EMAIL: admin@example.com
-      SUPER_USER_PASSWORD: admin123
+      SUPER_USER_PASSWORD: admin123-ci
       POSTGRES_SERVER: localhost
-      POSTGRES_PORT: 5432
       POSTGRES_DB: fastapi_template_test
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_SSLMODE: prefer
-      PGADMIN_EMAIL: admin@example.com
-      PGADMIN_PASSWORD: admin
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: astral-sh/setup-uv@v8.0.0
         with:
-          python-version: "3.12"
+          enable-cache: true
 
       - name: Install dependencies
         run: uv sync --frozen --group test
 
+      # Threshold (fail_under = 90) is configured in pyproject.toml
       - name: Run coverage
-        run: uv run pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=90
+        run: uv run pytest --cov-report=xml
 
       - name: Generate coverage badge
         run: |
@@ -112,13 +102,13 @@ jobs:
           PY
 
       - name: Upload coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: coverage-report
           path: coverage.xml
 
       - name: Upload coverage badge
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: coverage-badge
           path: coverage.svg

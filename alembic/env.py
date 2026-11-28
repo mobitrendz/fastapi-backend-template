@@ -3,85 +3,55 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 from sqlmodel import SQLModel
 
+import app.models  # noqa: F401  (registers every table on SQLModel.metadata)
 from alembic import context
 from app.core.config import settings
-from app.models.activity import UserActivity  # noqa: F401
-from app.models.system_log import SystemLog  # noqa: F401
-from app.models.todo import ToDoList  # noqa: F401
-from app.models.user import User  # noqa: F401
 
-# this is the Alembic Config object, which provides
-# access to the values within the .ini file in use.
 config = context.config
 
-# Interpret the config file for Python logging.
-# This line sets up loggers basically.
-assert config.config_file_name is not None  # noqa: S101
-fileConfig(config.config_file_name)
-
-# add your model's MetaData object here
-# for 'autogenerate' support
-# from myapp import mymodel
-# target_metadata = mymodel.Base.metadata
-# target_metadata = None
-
+# Only configure logging from alembic.ini when run from the CLI; when invoked
+# programmatically (tests) the caller's logging setup is kept.
+if config.config_file_name is not None and config.attributes.get(
+    "configure_logger", True
+):
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = SQLModel.metadata
 
-# other values from the config, defined by the needs of env.py,
-# can be acquired:
-# my_important_option = config.get_main_option("my_important_option")
-# ... etc.
+
+def get_url() -> str:
+    # Tests (and tooling) may inject a URL; otherwise use the app settings.
+    # Never log this value: it contains the database password.
+    override = config.attributes.get("sqlalchemy.url")
+    return str(override or settings.SQLALCHEMY_DATABASE_URI)
 
 
-def get_url():
-    return str(settings.SQLALCHEMY_DATABASE_URI)
-
-
-def run_migrations_offline():
-    """Run migrations in 'offline' mode.
-
-    This configures the context with just a URL
-    and not an Engine, though an Engine is acceptable
-    here as well.  By skipping the Engine creation
-    we don't even need a DBAPI to be available.
-
-    Calls to context.execute() here emit the given string to the
-    script output.
-
-    """
-    url = get_url()
-    print(f"Running migrations offline with URL: {url}")
+def run_migrations_offline() -> None:
     context.configure(
-        url=url, target_metadata=target_metadata, literal_binds=True, compare_type=True
+        url=get_url(),
+        target_metadata=target_metadata,
+        literal_binds=True,
+        compare_type=True,
+        compare_server_default=True,
     )
-
     with context.begin_transaction():
         context.run_migrations()
 
 
-def run_migrations_online():
-    """Run migrations in 'online' mode.
-
-    In this scenario we need to create an Engine
-    and associate a connection with the context.
-
-    """
-    print(f"Running migrations online with URL: {get_url()}")
-
-    configuration = config.get_section(config.config_ini_section)
-    configuration["sqlalchemy.url"] = get_url()  # ty:ignore[invalid-assignment]
+def run_migrations_online() -> None:
+    configuration = config.get_section(config.config_ini_section) or {}
+    configuration["sqlalchemy.url"] = get_url()
     connectable = engine_from_config(
-        configuration,  # ty:ignore[invalid-argument-type]
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
+        configuration, prefix="sqlalchemy.", poolclass=pool.NullPool
     )
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata, compare_type=True
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True,
+            compare_server_default=True,
         )
-
         with context.begin_transaction():
             context.run_migrations()
 

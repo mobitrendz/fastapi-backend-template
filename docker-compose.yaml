@@ -1,17 +1,26 @@
+# Production-shaped base stack. Local development tooling (hot reload,
+# published DB port, pgAdmin, Mailpit, Traefik dashboard) lives in
+# docker-compose.override.yml, which `docker compose up` loads automatically.
+# Use `docker compose -f docker-compose.yaml up -d` to run the base stack only.
+
+name: ${STACK_NAME:-fastapi-backend-template}
+
 networks:
   proxy:
     driver: bridge
 
 services:
   traefik:
-    image: traefik:v3.3
+    image: traefik:v3.6
+    restart: unless-stopped
     command:
-      - "--api.dashboard=true"
       - "--providers.file.filename=/etc/traefik/dynamic.yml"
       - "--entrypoints.web.address=:80"
+      - "--accesslog=true"
+      - "--accesslog.format=json"
+      # For TLS, add a websecure entrypoint with an ACME resolver (see docs/deployment.md).
     ports:
       - "80:80"
-      - "8080:8080"
     volumes:
       - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
     networks:
@@ -19,57 +28,51 @@ services:
 
   db:
     image: postgres:18
-    container_name: postgres_db
-    restart: always
+    restart: unless-stopped
     env_file:
       - .env
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
-      POSTGRES_DB: ${POSTGRES_DB:-fastapi_db}
-      # FORCE Postgres to use the mounted path
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
       PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DB:-fastapi_db}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 3s
       timeout: 3s
-      retries: 5
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 1g
 
+  # One-off job: migrations + seed. Runs before the API starts.
   prestart:
+    image: ${STACK_NAME:-fastapi-backend-template}-backend
     build: .
-    container_name: prestart_migrations
-    # Absolute path to the script in the container
-    entrypoint: ["/app/scripts/prestart.sh"]
+    command: ["/app/scripts/prestart.sh"]
+    restart: "no"
     env_file:
       - .env
     environment:
-      - PYTHONPATH=/app
-      - POSTGRES_SERVER=db
-    volumes:
-      - .:/app
-      - /app/.venv  # Anonymous volume to protect the container's .venv
+      POSTGRES_SERVER: db
     depends_on:
       db:
         condition: service_healthy
         restart: true
 
   backend:
+    image: ${STACK_NAME:-fastapi-backend-template}-backend
     build: .
-    container_name: fastapi_api
-    ports:
-      - "8000:8000"
+    restart: unless-stopped
     env_file:
       - .env
     environment:
-      - PYTHONPATH=/app
-      - POSTGRES_SERVER=db
-    volumes:
-      - .:/app
-      - /app/.venv  # Anonymous volume to protect the container's .venv
+      POSTGRES_SERVER: db
+      # Only Traefik can reach the API in this stack, so trust its X-Forwarded-For.
+      FORWARDED_ALLOW_IPS: "*"
     depends_on:
       db:
         condition: service_healthy
@@ -80,11 +83,16 @@ services:
       - default
       - proxy
     healthcheck:
-      # Requires a @app.get("/health") route in your FastAPI main.py
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health/live"]
       interval: 5s
       timeout: 5s
       retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512m
 
 volumes:
   postgres_data:

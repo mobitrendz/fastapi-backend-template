@@ -30,4 +30,4 @@ http:
     mail:
       loadBalancer:
         servers:
-          - url: "http://mailcatcher:1080"
+          - url: "http://mailpit:8025"

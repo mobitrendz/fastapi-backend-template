@@ -38,60 +38,22 @@ To set up your local environment, copy the example configuration file:
 cp .env.example .env
 ```
 
-The application uses these variables to configure security, database connections, and external services.
+Every variable is documented inline in [`.env.example`](https://github.com/mobitrendz/fastapi-backend-template/blob/master/.env.example). The most important groups:
 
-### 1. Project & Frontend Settings
-```bash
-PROJECT_NAME="FastAPI Backend Template"
-DOMAIN="fastapi-template.test"
-ENVIRONMENT="local" # local, staging, or production
+| Group | Key variables |
+| :--- | :--- |
+| Project | `ENVIRONMENT` (`local`, `ci`, `staging`, `production`), `PROJECT_NAME`, `STACK_NAME`, `DOMAIN`, `FRONTEND_HOST` |
+| HTTP | `API_V1_STR`, `BACKEND_CORS_ORIGINS`, `ALLOWED_HOSTS` |
+| Auth | `SECRET_KEY` (`openssl rand -hex 32`), `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS`, `EMAIL_RESET_TOKEN_EXPIRE_HOURS`, `ALGORITHM`, `JWT_ISSUER`, `JWT_AUDIENCE`, `MAX_FAILED_LOGIN_ATTEMPTS`, `ACCOUNT_LOCKOUT_MINUTES`, `PASSWORD_HISTORY_DEPTH` |
+| Super user | `SUPER_USER_NAME`, `SUPER_USER_EMAIL`, `SUPER_USER_PASSWORD` |
+| Database | `POSTGRES_*`, `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_RECYCLE_SECONDS`, `DB_STATEMENT_TIMEOUT_MS` |
+| pgAdmin (local only) | `PGADMIN_EMAIL`, `PGADMIN_PASSWORD` |
+| Email | `SMTP_*`, `EMAILS_FROM_EMAIL`, `EMAILS_FROM_NAME` |
+| Rate limiting | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_STORAGE_URI` |
+| Observability | `LOG_LEVEL`, `SENTRY_DSN`, `SENTRY_TRACES_SAMPLE_RATE`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `METRICS_ENABLED`, `AUDIT_RETENTION_DAYS` |
 
-# Used for generating links in emails
-FRONTEND_HOST="http://localhost:5173"
-```
-
-### 2. Security & Authentication
-Generate a secure `SECRET_KEY` using `openssl rand -hex 32`.
-```bash
-SECRET_KEY="your-secret-key"
-ALGORITHM="HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES=30
-
-# Initial superuser created on startup
-SUPER_USER_NAME="Admin"
-SUPER_USER_EMAIL="admin@example.com"
-SUPER_USER_PASSWORD="secure-password"
-```
-
-### 3. Database (PostgreSQL)
-```bash
-POSTGRES_SERVER="localhost"
-POSTGRES_PORT=5432
-POSTGRES_DB="fastapi_template_db"
-POSTGRES_USER="postgres"
-POSTGRES_PASSWORD="db-password"
-```
-
-### 4. Database Management (pgAdmin)
-```bash
-PGADMIN_EMAIL="admin@example.com"
-PGADMIN_PASSWORD="pgadmin-password"
-```
-*Note: pgAdmin is available at http://localhost:5050 in local development.*
-
-### 5. Email Configuration (SMTP)
-By default, the project uses **MailCatcher** for local email testing.
-```bash
-SMTP_HOST="localhost"
-SMTP_PORT=1025
-EMAILS_FROM_EMAIL="admin@example.com"
-```
-
-### 6. Error Tracking (Sentry)
-```bash
-SENTRY_DSN="your-sentry-dsn"
-```
-*Note: Leave empty to disable Sentry in local development.*
+!!! warning "Secrets are validated"
+    With `ENVIRONMENT=staging` or `production` the app refuses to start if `SECRET_KEY`, `POSTGRES_PASSWORD` or `SUPER_USER_PASSWORD` still hold a placeholder such as `changethis`, or if `SECRET_KEY` is shorter than 32 characters. In `local` and `ci` it only warns.
 
 ## 🎨 Frontend Integration (Optional)
 
@@ -111,30 +73,25 @@ For developers who prefer running the database services via Docker while develop
 
 1. **Start Database Services only**:
    ```bash
-   docker compose up -d db pgadmin mailcatcher
+   docker compose up -d db pgadmin mailpit
    ```
 
 2. **Configure Local Environment**:
-   Ensure your `.env` connects to the local Docker ports (e.g., `POSTGRES_SERVER=localhost` and `POSTGRES_PORT=5432`).
+   Keep `POSTGRES_SERVER=localhost` and `SMTP_HOST=localhost` in `.env` (the defaults in `.env.example`).
 
 3. **Run API Natively**:
    ```bash
-   # Sync environment and dependencies
-   uv sync
-
-   # Activate virtual environment
-   source .venv/bin/activate
-
-   # Start development server (Auto-reload enabled)
-   # Use --host 0.0.0.0 to make the server accessible from outside the container or machine
-   uv run fastapi dev --host 0.0.0.0
+   uv sync                            # app + dev dependencies into .venv
+   uv run alembic upgrade head        # apply migrations
+   uv run fastapi dev --host 0.0.0.0  # hot reload on :8000
    ```
+   With `ENVIRONMENT=local` the SUPER user is seeded automatically on startup.
    The API will be available at:
    - **API Documentation**: `http://localhost:8000/docs`
    - **pgAdmin**: `http://localhost:5050`
-   - **MailCatcher UI**: `http://localhost:1080`
+   - **Mailpit UI**: `http://localhost:8025`
    - **Prometheus Metrics**: `http://localhost:8000/metrics`
-   - **Health Status**: `http://localhost:8000/health`
+   - **Health**: `http://localhost:8000/health/live` and `/health/ready`
 
    These endpoints will communicate with the PostgreSQL instance running inside Docker.
 
@@ -142,7 +99,7 @@ For developers who prefer running the database services via Docker while develop
 ```bash
 docker compose up --build
 ```
-Docker Compose uses `docker-compose.override.yml` by default in local development. That override adds pgAdmin, MailCatcher, hot reload, and the local Traefik route file at `traefik/dynamic.local.yml`.
+Docker Compose uses `docker-compose.override.yml` by default in local development. That override adds hot reload, the published database port, pgAdmin, Mailpit, the Traefik dashboard, and the local Traefik route file at `traefik/dynamic.local.yml`. Startup order: `db` → `prestart` (migrations + seed) → `backend`.
 
 #### 🌐 Local Network Access via Traefik
 When using the Docker development stack, services are routed through Traefik using custom `.test` domains. To access them, ensure the following are in your `/etc/hosts` file:
@@ -152,10 +109,10 @@ When using the Docker development stack, services are routed through Traefik usi
 Services are then available at:
 - **API**: `http://api.fastapi-template.test`
 - **pgAdmin**: `http://pgadmin.fastapi-template.test`
-- **Mailcatcher**: `http://mail.fastapi-template.test`
-- **Traefik Dashboard**: `http://traefik.fastapi-template.test:8080`
+- **Mailpit**: `http://mail.fastapi-template.test`
+- **Traefik Dashboard**: `http://traefik.fastapi-template.test`
 
-pgAdmin and MailCatcher are local-only services. They are defined in `docker-compose.override.yml` and are not part of the base `docker-compose.yaml` stack.
+pgAdmin, Mailpit and the Traefik dashboard are local-only services. They are defined in `docker-compose.override.yml` and are not part of the base `docker-compose.yaml` stack.
 
 ## 🗄️ Database Migrations & Seeding
 
@@ -174,9 +131,20 @@ uv run alembic upgrade head
 ```
 
 ### 3. Seed Initial Data
-To create the initial superuser and system data:
+To create the initial SUPER user (idempotent; the Docker `prestart` job runs this for you):
 ```bash
-uv run python app/db/initial_data.py
+uv run python -m app.db.initial_data
+```
+
+### 4. Check Migrations Match the Models
+```bash
+uv run alembic check   # fails if a model change has no migration
+```
+The test suite also runs every migration and this check against PostgreSQL 18.
+
+### 5. Purge Old Audit Records
+```bash
+uv run python -m app.db.maintenance --days 90
 ```
 
 ## 🧪 Testing
@@ -188,34 +156,52 @@ We use **Pytest** for our testing suite, enhanced with **Testcontainers** for is
 uv run pytest
 ```
 
-### Run with Coverage
-```bash
-uv run pytest --cov=app --cov-report=term-missing
-```
+Coverage (branch-aware, minimum 90%) is reported on every run; configuration is in `pyproject.toml`.
 
-### Property-based Testing (Hypothesis)
-We use Hypothesis to generate edge-case data for our core utilities and validation logic.
-```bash
-uv run pytest tests/test_hypothesis.py
-```
-*Note: Testcontainers will automatically spin up a clean PostgreSQL instance for your tests when needed.*
+### How the suite works
+- A **PostgreSQL 18** container is started once per session (Testcontainers), so Docker must be running.
+- The schema is created by running the **real Alembic migrations**, and `alembic check` guards against drift.
+- Every test starts from **empty tables**; use the `make_user`, `super_user`, `admin_user`, `normal_user` fixtures and `auth_headers(user)`.
+- Outgoing email is captured by the `outbox` fixture instead of being sent.
+- Tests are grouped by feature: `tests/api/test_auth.py`, `test_users.py` (full RBAC matrix), `test_todos.py`, `test_admin.py`, `test_platform.py` (health, errors, headers, rate limits), plus `tests/core`, `tests/db` and `tests/middleware`.
 
-## 📧 Email Testing (MailCatcher)
+### Property-based & API fuzzing
+- **Hypothesis** covers hashing and input normalisation (`tests/core`).
+- **Schemathesis** fuzzes the running API for server errors. CI does this in `docker-compose-test.yml`. Run it only against a disposable database, because it creates, changes and deletes data. Locally:
+  ```bash
+  uvx schemathesis run http://localhost:8000/openapi.json --checks not_a_server_error \
+    -H "Authorization: Bearer <token>" \
+    --exclude-path /api/v1/admin/dashboard/error-test \
+    --exclude-path /api/v1/login/logout \
+    --exclude-path /api/v1/users/password \
+    --exclude-path /api/v1/users/me \
+    --exclude-path-regex '/api/v1/users/\{id\}'
+  ```
+  The excluded routes either fail on purpose or can revoke or change the token's own account, which leaves the rest of the run unauthenticated.
 
-For local development and testing of password recovery or other email-related features, we use **MailCatcher**.
+## 📧 Email Testing (Mailpit)
 
-- **SMTP Port**: `1025`
-- **Web Interface**: http://localhost:1080 or http://mail.fastapi-template.test
+Local email is captured by **Mailpit**:
 
-When running via Docker Compose, the backend is configured to route emails through the `mailcatcher` service. You can view all outgoing emails in the web interface.
+- **SMTP**: `localhost:1025` (inside Compose: `mailpit:1025`, set automatically)
+- **Web UI**: http://localhost:8025 or http://mail.fastapi-template.test
+
+Emails are sent with FastAPI `BackgroundTasks`, so SMTP latency never blocks a request. If SMTP is not configured (`SMTP_HOST` or `EMAILS_FROM_EMAIL` empty), sending is skipped with a warning.
 
 ## 🎨 Email Templates (MJML)
 
-Email templates are located in `app/email-templates`.
-- **`src/`**: Contains MJML source files for responsive email design.
-- **`build/`**: Contains the compiled HTML templates used by the application.
+Templates live in `app/email-templates`:
 
-To add or modify templates, update the MJML files and ensure they are rendered correctly via the `render_email_template` utility in `app.core.security`.
+- **`src/`**: MJML sources (edit these).
+- **`build/`**: compiled HTML used at runtime. It is **committed**, so the app has no Node.js dependency.
+
+After editing a template, rebuild (requires Node.js):
+
+```bash
+./scripts/build-email-templates.sh
+```
+
+Rendering (`app/core/email.py`) uses Jinja2 with **autoescaping**, so user-provided values such as names cannot inject HTML.
 
 ## 🧹 Linting & Formatting (Ruff)
 
@@ -251,13 +237,13 @@ You can run all configured quality checks manually at any time:
 ```bash
 uv run prek run --all-files
 ```
-*Note: This command will execute Ruff, Mypy, Bandit, and Zensical build checks.*
+*Note: The hooks run whitespace, YAML and large-file checks, Ruff, Mypy, Bandit, a `uv lock` sync and a Zensical build.*
 
 ## 🔍 Type Checking
 
 We use **Mypy** for static type checking.
 ```bash
-uv run mypy .
+uv run mypy app
 ```
 
 ## 🛡️ Security Analysis (Bandit)
@@ -267,16 +253,19 @@ We use **Bandit** to perform automated security linting and identify potential v
 # Run security scan
 uv run bandit -c pyproject.toml -r app
 ```
-*Note: Bandit is also automatically executed as part of the `pre-commit` workflow.*
+*Note: Bandit also runs as a Prek hook and in CI.*
 
-## 🤖 Gemini CLI
+## 🤖 AI Coding Assistants
 
-This project is optimized for AI-driven development.
+All assistants follow the same rules in [`AGENTS.md`](https://github.com/mobitrendz/fastapi-backend-template/blob/master/AGENTS.md). See [AI-Driven Development](ai-development.md).
+
+## 📜 API Contract
+
+`openapi.json` is the contract consumed by the frontend's generated client. After changing routes or schemas, regenerate and commit it (CI fails on drift):
+
 ```bash
-# Research and modify
-gemini "Add a new endpoint to list users"
+uv run python scripts/export-openapi.py openapi.json
 ```
-Refer to `GEMINI.md` for project-specific AI mandates.
 
 ## 🚀 Performance Profiling
 
@@ -297,14 +286,20 @@ uv run py-spy record -o profile.svg --pid <PID>
 uv run py-spy top --pid <PID>
 ```
 
+*On macOS, `py-spy` needs `sudo`.*
+
 ### 2. Deep Memory & CPU Analysis (Scalene)
 **Scalene** is a high-performance CPU, GPU, and memory profiler for Python that does a number of things other Python profilers do not and cannot do.
 
 #### Profile the FastAPI application
 ```bash
-uv run scalene --- -m fastapi run app/main.py
+# Send some requests, then stop the server with Ctrl+C to write the profile
+uv run scalene run -m uvicorn app.main:app
+
+# Open the line-by-line CPU and memory report
+uv run scalene view
 ```
-*Note: Scalene will open a web-based interface showing line-by-line CPU and memory usage.*
+*Note: `scalene run` saves the profile to `scalene-profile.json`. Use `uv run scalene view --cli` to read it in the terminal.*
 
 ## 📈 Observability & Monitoring
 
@@ -314,7 +309,7 @@ This project features enterprise-grade observability to monitor, debug, and opti
 We use the `prometheus-fastapi-instrumentator` to automatically collect and expose performance metrics for your FastAPI application.
 
 #### Accessing Metrics
-The metrics are automatically exposed by the application at:
+The metrics are exposed by the application (unless `METRICS_ENABLED=False`) at:
 - **Endpoint**: `http://localhost:8000/metrics`
 
 You can configure your Prometheus server to scrape this endpoint to generate real-time monitoring dashboards (e.g., in Grafana) to track:
@@ -322,8 +317,11 @@ You can configure your Prometheus server to scrape this endpoint to generate rea
 - Request counts by status code.
 - Endpoint-specific performance.
 
+### Distributed Tracing (OpenTelemetry)
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` (OTLP/HTTP, e.g. `http://otel-collector:4318`) to export traces for every request and SQL query. The standard `OTEL_*` variables (headers, sampler, resource attributes) are honoured. Trace IDs are added to log lines as `trace_id`.
+
 ### Structured Logging (Structlog & Rich)
-Standard Python logging has been replaced with **Structlog** and **Rich** to provide machine-readable JSON logs in production and beautiful, human-readable console output during local development.
+All logs, including Uvicorn's and libraries', go through **Structlog**: human-readable console output when `ENVIRONMENT=local`, and one JSON object per line everywhere else. Each line includes `request_id` (from the `X-Request-ID` header, or generated) and, once authenticated, `user_id`. Set the level with `LOG_LEVEL`.
 
 #### Why Structured Logging?
 - **Local DX**: `Rich` provides color-coded logs and enhanced traceback visualization.
@@ -350,6 +348,6 @@ To enable Sentry, you need to provide your Sentry DSN (Data Source Name).
    ```
 
 3. **Restart Application**:
-   Once the environment variable is set, the Sentry SDK will automatically initialize on startup and begin capturing unhandled exceptions.
+   Once the environment variable is set, the Sentry SDK will automatically initialize on startup and begin capturing unhandled exceptions. Tune `SENTRY_TRACES_SAMPLE_RATE` (default `0.1`); PII is not sent.
 
 *Note: If `SENTRY_DSN` is not provided, the Sentry SDK will remain inactive, ensuring no errors are logged to the service during local development.*

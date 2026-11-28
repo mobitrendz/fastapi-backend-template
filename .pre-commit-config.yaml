@@ -5,7 +5,7 @@ repos:
       - id: trailing-whitespace
         exclude: ^site/
       - id: end-of-file-fixer
-        exclude: ^site/
+        exclude: ^(site/|app/email-templates/build/)
       - id: check-yaml
       - id: check-added-large-files
 
@@ -17,24 +17,10 @@ repos:
         args: [ --fix ]
       - id: ruff-format
 
-  # Mypy: Using the mirror ensures a clean environment
-  # - repo: https://github.com/pre-commit/mirrors-mypy # or your ty hook
-  #   rev: v1.20.1
-  #   hooks:
-  #     - id: mypy
-  #       args: ["--config-file", "pyproject.toml"]
-  #       # THIS IS THE KEY: Pre-commit needs to 'see' these to resolve imports
-  #       additional_dependencies:
-  #         - types-pyjwt
-  #         - types-passlib
-  #         - fastapi
-  #         - pydantic-settings
-  #         - sqlmodel
-
   - repo: local
     hooks:
-      - id: ty-check
-        name: ty check
+      - id: mypy
+        name: mypy (strict)
         entry: uv run mypy app
         language: system
         pass_filenames: false

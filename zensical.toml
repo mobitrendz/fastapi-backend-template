@@ -10,7 +10,7 @@
 
 # The version of your project. This is used in the HTML head element and can be used in your documentation to refer to the version of the documentation.
 # Read more: https://zensical.org/docs/setup/basics/#version
-version = "0.1.0"
+version = "0.3.0"
 
 # The address on which the development server will listen.
 # This is not used in production, but it can be useful to set it to a specific value for development.
@@ -36,7 +36,7 @@ site_author = "FastAPI Template Contributors"
 # The site_url is the canonical URL for your site. When building online
 # documentation you should set this.
 # Read more: https://zensical.org/docs/setup/basics/#site_url
-#site_url = "https://www.example.com/"
+site_url = "https://mobitrendz.github.io/fastapi-backend-template/"
 
 # The copyright notice appears in the page footer and can contain an HTML
 # fragment.
@@ -61,6 +61,14 @@ nav = [
   { "AI-Driven Development" = "ai-development.md" },
   { "Development" = "development.md" },
   { "Deployment" = "deployment.md" },
+  { "Operations" = "operations.md", icon = "lucide/life-buoy" },
+  { "Decisions (ADRs)" = [
+    "adr/index.md",
+    "adr/0001-stateless-jwt-with-token-versioning.md",
+    "adr/0002-problem-details-errors.md",
+    "adr/0003-migrations-as-a-deploy-job.md",
+    "adr/0004-rbac-policy-in-service-layer.md",
+  ] },
   { "Contributing" = "contributing.md", icon = "lucide/git-pull-request" },
 ]
 

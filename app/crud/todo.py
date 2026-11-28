@@ -1,6 +1,7 @@
 import uuid
 from typing import Any, cast
 
+from sqlalchemy import Select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -23,37 +24,42 @@ async def create_todo(
     return todo
 
 
-async def get_todos(
-    *,
-    session: AsyncSession,
-    current_user: User,
-) -> ToDoListsPublic:
-    # Logic:
-    # 1. SUPER can see everything.
-    # 2. USER can see only their own.
-    # 3. ADMIN can see their own AND all regular USER todos (but not other ADMIN/SUPER).
-
+def _visible_todos(current_user: User) -> Select[tuple[ToDoList]]:
+    """SUPER sees all todos; ADMIN sees their own plus regular users'; USER sees own."""
     if current_user.role == UserRole.SUPER:
-        statement = select(ToDoList)
-    elif current_user.role == UserRole.ADMIN:
-        # Own todos + todos where owner is a regular USER
-        statement = (
+        return select(ToDoList)
+    if current_user.role == UserRole.ADMIN:
+        return (
             select(ToDoList)
             .join(User, cast(Any, ToDoList.user_id) == User.id)
             .where((ToDoList.user_id == current_user.id) | (User.role == UserRole.USER))
         )
-    else:
-        statement = select(ToDoList).where(ToDoList.user_id == current_user.id)
+    return select(ToDoList).where(ToDoList.user_id == current_user.id)
 
-    result = await session.execute(statement)
-    todos = result.scalars().all()
-    return ToDoListsPublic(data=todos, count=len(todos))
+
+async def get_todos(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    skip: int = 0,
+    limit: int = 100,
+) -> ToDoListsPublic:
+    visible = _visible_todos(current_user)
+    total = (
+        await session.execute(select(func.count()).select_from(visible.subquery()))
+    ).scalar_one()
+    statement = (
+        visible.order_by(cast(Any, ToDoList.created_at).desc())
+        .offset(skip)
+        .limit(limit)
+    )
+    todos = (await session.execute(statement)).scalars().all()
+    return ToDoListsPublic.model_validate({"data": list(todos), "count": total})
 
 
 async def get_todo_by_id(
     *, session: AsyncSession, id: uuid.UUID, current_user: User
 ) -> ToDoList | None:
-    # We join User to check the role of the owner if current_user is ADMIN
     statement = select(ToDoList).where(ToDoList.id == id)
     result = await session.execute(statement)
     todo = result.scalars().first()

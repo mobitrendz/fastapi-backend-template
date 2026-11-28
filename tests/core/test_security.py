@@ -1,112 +1,108 @@
+import re
 from datetime import timedelta
 
+import jwt
 import pytest
+from hypothesis import given
+from hypothesis import settings as hypothesis_settings
+from hypothesis import strategies as st
 
 from app.core import security
 from app.core.config import settings
+from app.core.exceptions import AuthenticationError
+from app.core.security import TokenType
 
 
-def test_hash_password():
-    password = "testpassword"  # noqa: S105
-    hashed = security.hash_password(password)
-    assert hashed != password
-    assert security.verify_password(password, hashed)
-    assert not security.verify_password("wrongpassword", hashed)
+def _argon2_params(h: str) -> str:
+    match = re.search(r"\$m=\d+,t=\d+,p=\d+\$", h)
+    assert match
+    return match.group(0)
 
 
-def test_hash_password_empty():
-    with pytest.raises(ValueError, match="Password must not be empty"):
+def test_dummy_hash_uses_same_parameters_as_real_hashes():
+    """Regression: a mismatched dummy hash made unknown emails measurably faster."""
+    assert _argon2_params(security.DUMMY_HASH) == _argon2_params(
+        security.hash_password("x")
+    )
+
+
+def test_hash_and_verify():
+    hashed = security.hash_password("s3cret-value")
+    assert hashed != "s3cret-value"
+    assert security.verify_password("s3cret-value", hashed)
+    assert not security.verify_password("other", hashed)
+
+
+def test_verify_garbage_hash_returns_false():
+    assert security.verify_password("x", "not-a-hash") is False
+
+
+def test_hash_empty_password_rejected():
+    with pytest.raises(ValueError, match="must not be empty"):
         security.hash_password("")
 
 
-def test_create_access_token():
-    subject = "test@example.com"
-    token = security.create_access_token(subject)
-    decoded = security.decode_access_token(token)
-    assert decoded["sub"] == subject
+def test_needs_rehash():
+    assert security.password_needs_rehash(security.hash_password("x")) is False
+    weak = security.PasswordHasher(time_cost=1, memory_cost=8, parallelism=1).hash("x")
+    assert security.password_needs_rehash(weak) is True
+    assert security.password_needs_rehash("garbage") is True
 
 
-def test_create_access_token_expires():
-    subject = "test@example.com"
-    expires_delta = timedelta(minutes=10)
-    token = security.create_access_token(subject, expires_delta=expires_delta)
-    decoded = security.decode_access_token(token)
-    assert decoded["sub"] == subject
+@pytest.mark.parametrize(
+    ("factory", "token_type"),
+    [
+        (security.create_access_token, TokenType.ACCESS),
+        (security.create_refresh_token, TokenType.REFRESH),
+        (security.create_password_reset_token, TokenType.RESET),
+    ],
+)
+def test_token_roundtrip(factory, token_type):
+    payload = security.decode_token(factory("user-id", 3), token_type)
+    assert payload["sub"] == "user-id"
+    assert payload["typ"] == token_type
+    assert payload["ver"] == 3
+    assert payload["jti"]
 
 
-def test_decode_access_token_invalid():
-    assert security.decode_access_token("invalidtoken") is None
+def test_token_type_is_enforced():
+    token = security.create_password_reset_token("user-id")
+    with pytest.raises(AuthenticationError):
+        security.decode_token(token, TokenType.ACCESS)
 
 
-def test_generate_password_reset_token():
-    email = "test@example.com"
-    token = security.generate_password_reset_token(email)
-    decoded = security.decode_access_token(token)
-    assert decoded["sub"] == email
+def test_expired_token():
+    token = security.create_access_token("u", expires_delta=timedelta(seconds=-5))
+    with pytest.raises(AuthenticationError, match="Token expired"):
+        security.decode_token(token, TokenType.ACCESS)
 
 
-def test_generate_test_email(mocker):
-    mocker.patch(
-        "app.core.security.render_email_template", return_value="<html>Test</html>"
-    )
-    email_to = "test@example.com"
-    email_data = security.generate_test_email(email_to)
-    assert email_data.subject == f"{settings.PROJECT_NAME} - Test email"
-    assert email_data.html_content == "<html>Test</html>"
+@pytest.mark.parametrize("claim", [{"aud": "someone-else"}, {"iss": "evil"}])
+def test_wrong_audience_or_issuer(claim):
+    payload = {
+        "sub": "u",
+        "typ": "access",
+        "ver": 0,
+        "iat": 0,
+        "exp": 9_999_999_999,
+        "iss": settings.jwt_issuer,
+        "aud": settings.jwt_audience,
+        **claim,
+    }
+    token = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    with pytest.raises(AuthenticationError):
+        security.decode_token(token, TokenType.ACCESS)
 
 
-def test_generate_reset_password_email(mocker):
-    mocker.patch(
-        "app.core.security.render_email_template", return_value="<html>Reset</html>"
-    )
-    email_to = "test@example.com"
-    email = "test_user@example.com"
-    token = "sometoken"  # noqa: S105
-    email_data = security.generate_reset_password_email(email_to, email, token)
-    assert (
-        email_data.subject
-        == f"{settings.PROJECT_NAME} - Password recovery for user {email}"
-    )
-    assert email_data.html_content == "<html>Reset</html>"
+def test_token_with_other_secret_rejected():
+    token = jwt.encode({"sub": "u"}, "another-secret-key-of-sufficient-length", "HS256")
+    with pytest.raises(AuthenticationError):
+        security.decode_token(token, TokenType.ACCESS)
 
 
-def test_send_email(mocker):
-    # Mock emails.message.Message.send
-    mock_send = mocker.patch("emails.message.Message.send")
-    mock_send.return_value = "sent"
-
-    security.send_email(
-        email_to="test@example.com",
-        subject="Test Subject",
-        html_content="<h1>Test</h1>",
-    )
-
-    mock_send.assert_called_once()
-
-
-def test_send_email_tls_ssl(mocker):
-    # Test different SMTP settings
-    mock_send = mocker.patch("emails.message.Message.send")
-
-    # Force TLS
-    original_tls = settings.SMTP_TLS
-    settings.SMTP_TLS = True
-    security.send_email(email_to="test@example.com")
-    settings.SMTP_TLS = original_tls
-
-    # Force SSL
-    original_ssl = settings.SMTP_SSL
-    settings.SMTP_SSL = True
-    security.send_email(email_to="test@example.com")
-    settings.SMTP_SSL = original_ssl
-
-    # Force User/Pass
-    original_user = settings.SMTP_USER
-    original_pass = settings.SMTP_PASSWORD
-    settings.SMTP_USER = "user"
-    settings.SMTP_PASSWORD = "pass"  # noqa: S105
-    security.send_email(email_to="test@example.com")
-    settings.SMTP_USER = original_user
-    settings.SMTP_PASSWORD = original_pass
-
-    assert mock_send.call_count == 3
+@given(st.text(min_size=1, max_size=64))
+@hypothesis_settings(deadline=None, max_examples=15)
+def test_password_hash_property(password: str):
+    hashed = security.hash_password(password)
+    assert security.verify_password(password, hashed)
+    assert not security.verify_password(password + "x", hashed)
