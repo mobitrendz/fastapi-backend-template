@@ -25,13 +25,15 @@ class SystemLog(SystemLogBase, table=True):
         sa_type=DateTime(timezone=True),  # type: ignore
     )
 
+    @property
+    def request_id(self) -> str | None:
+        """The ``X-Request-ID`` that also appears in the application logs."""
+        value = (self.context or {}).get("request_id")
+        return value if isinstance(value, str) else None
+
 
 class SystemLogPublic(SystemLogBase):
     id: uuid.UUID
+    request_id: str | None = None
     stack_trace: str | None = None
     created_at: datetime
-
-
-class SystemLogsPublic(SQLModel):
-    data: list[SystemLogPublic]
-    count: int

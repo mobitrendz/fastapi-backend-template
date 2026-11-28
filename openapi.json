@@ -254,6 +254,46 @@
         "title": "NewPassword",
         "type": "object"
       },
+      "Page_SystemLogPublic_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SystemLogPublic"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "minimum": 0.0,
+            "title": "Pages",
+            "type": "integer"
+          },
+          "size": {
+            "minimum": 1.0,
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size",
+          "pages"
+        ],
+        "title": "Page[SystemLogPublic]",
+        "type": "object"
+      },
       "Page_UserActivityPublic_": {
         "properties": {
           "items": {
@@ -528,6 +568,17 @@
             ],
             "title": "Path"
           },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
           "stack_trace": {
             "anyOf": [
               {
@@ -570,27 +621,6 @@
           "created_at"
         ],
         "title": "SystemLogPublic",
-        "type": "object"
-      },
-      "SystemLogsPublic": {
-        "properties": {
-          "count": {
-            "title": "Count",
-            "type": "integer"
-          },
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/SystemLogPublic"
-            },
-            "title": "Data",
-            "type": "array"
-          }
-        },
-        "required": [
-          "data",
-          "count"
-        ],
-        "title": "SystemLogsPublic",
         "type": "object"
       },
       "ToDoListCreate": {
@@ -1578,21 +1608,9 @@
     },
     "/api/v1/admin/dashboard/logs": {
       "get": {
-        "description": "Recent system error logs (SUPER only).",
+        "description": "System error logs, newest first (SUPER only).",
         "operationId": "read_system_logs_api_v1_admin_dashboard_logs_get",
         "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 500,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
           {
             "in": "query",
             "name": "level",
@@ -1608,6 +1626,53 @@
               ],
               "title": "Level"
             }
+          },
+          {
+            "description": "Case-insensitive search in message, path and user ID",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Case-insensitive search in message, path and user ID",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Page number",
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -1615,7 +1680,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SystemLogsPublic"
+                  "$ref": "#/components/schemas/Page_SystemLogPublic_"
                 }
               }
             },

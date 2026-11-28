@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Breaking changes
+- `GET /api/v1/admin/dashboard/logs` is now paginated with `page`/`size` (size at most 100) and returns `items`, `total`, `page`, `size` and `pages` instead of `data` and `count`; `limit` is gone. The new `q` parameter searches message, path and user ID.
+
+### Added
+- System log entries include `request_id`, to match an error to the application logs.
+
 ### Security
 - Upgraded dependencies with known CVEs: Starlette 1.10 (with FastAPI 0.165 and fastapi-pagination 0.16), PyJWT 2.15.1, python-multipart 0.0.34, urllib3 2.8.0, anyio, idna, certifi, dnspython, Mako and pydantic-settings.
 - Docker runtime image now runs `apt-get upgrade` so Debian security fixes (e.g. libzstd1 CVE-2026-124851) apply without waiting for a new base tag.
