@@ -27,7 +27,10 @@ LABEL org.opencontainers.image.title="fastapi-backend-template" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${VERSION}"
 
+# Upgrade base packages so Debian security fixes land without waiting for a
+# new python:3.12-slim tag (the Trivy job fails on fixable HIGH/CRITICAL CVEs).
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends curl libpq5 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 app \
