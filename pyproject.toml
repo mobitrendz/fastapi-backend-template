@@ -60,7 +60,7 @@ dev = [
     "prek",
     "py-spy>=0.4.2",
     "scalene>=2.2.1",
-    "types-psutil>=7.2.2.20260508",
+    "types-psutil>=7.2.2.20261122",
     "zensical>=0.0.34", # High-performance documentation generator (Rust-powered)
 ]
 
