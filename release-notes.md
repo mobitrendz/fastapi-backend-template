@@ -4,6 +4,7 @@
 
 ### Changed
 - Docs: added Claude Code setup, project instructions, commands and secret protection to the AI-Driven Development page.
+- Docs: updated the Project Structure tree on the Introduction page (added missing root files, clarified descriptions, reordered entries, removed the gitignored `site/`).
 
 ## [0.3.0] - 2026-11-27
 
