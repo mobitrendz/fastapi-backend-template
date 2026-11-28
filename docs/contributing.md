@@ -33,5 +33,12 @@ AI assistants (Gemini CLI, Google Antigravity, Claude Code, …) are welcome. Po
 3. Use clear commit messages (Conventional Commits such as `feat:`, `fix:`, `docs:` are preferred).
 4. Open the PR against `develop` and complete the PR template checklist.
 
+## 🚀 Promoting Releases
+Changes are promoted with pull requests: `develop` → `stage` → `master`, using **Create a merge commit**.
+
+Each promotion adds a merge commit to the target branch only. After a push to `master`, the **Sync develop with master** workflow merges it back into `develop` once **Test Coverage** has finished.
+
+`stage` can show as behind `master` until the next `develop` → `stage` promotion. This is expected: its branch rules require pull requests, and a `master` → `stage` pull request would only add another merge commit.
+
 ## 🔐 Security Issues
 Please do **not** open public issues for vulnerabilities; follow [SECURITY.md](https://github.com/mobitrendz/fastapi-backend-template/blob/master/SECURITY.md).

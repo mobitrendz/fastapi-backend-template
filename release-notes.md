@@ -8,6 +8,7 @@
 - CI: the pip-audit job exports a hashed requirements file; pip-audit 2.10 rejects `--disable-pip` without hashes.
 
 ### Changed
+- CI: added a workflow that merges `master` back into `develop` after each release, and documented the promotion flow on the Contributing page.
 - Docs: added Claude Code setup, project instructions, commands and secret protection to the AI-Driven Development page.
 - Docs: updated the Project Structure tree on the Introduction page (added missing root files, clarified descriptions, reordered entries, removed the gitignored `site/`).
 
