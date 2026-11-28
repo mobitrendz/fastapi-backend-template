@@ -1,5 +1,10 @@
 # Release Notes
 
+## [Unreleased]
+
+### Changed
+- Docs: added Claude Code setup, project instructions, commands and secret protection to the AI-Driven Development page.
+
 ## [0.3.0] - 2026-11-27
 
 Enterprise hardening release. Frontend clients should regenerate their API client from `openapi.json`; see **Breaking changes**.
