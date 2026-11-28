@@ -34,43 +34,54 @@ Welcome to the **FastAPI Backend Template** documentation. This project is a pro
 
 ```text
 fastapi-backend-template/
-├── .github/                       # CI workflows, Dependabot, issue & PR templates
-├── .vscode/                       # Debugging env configuration (launch.json)
-├── app/                           # Main Application Logic
+├── .github/                       # CI workflows, Dependabot, issue and PR templates
+├── .vscode/                       # Debug configuration (launch.json)
+├── alembic/                       # Migration environment; scripts in versions/
+├── app/                           # Main application logic
 │   ├── api/                       # API entry points: auth/RBAC deps.py, health.py
-│   │   └── v1/                    # API Versioning
-│   │       ├── endpoints/         # Individual route handlers (e.g., users.py)
+│   │   └── v1/                    # API versioning
+│   │       ├── endpoints/         # Route handlers: login, users, todos, activities, dashboards
 │   │       └── router.py          # Main router merging all v1 endpoints
-│   ├── core/                      # Config, security (JWT), errors, email, logging, telemetry
-│   ├── crud/                      # Reusable database CRUD operations
+│   ├── core/                      # Config, security (JWT), rate limiting, errors, email, logging, telemetry
+│   ├── crud/                      # Atomic DB operations (todo.py also filters ToDo visibility, ADR 0004)
 │   ├── db/                        # Engine/session, seed data, retention job
 │   ├── email-templates/           # MJML sources (src/) and compiled HTML (build/)
-│   ├── models/                    # SQLModels, Tables, and DTOs (Data Transfer Objects)
-│   ├── middleware/                # Request context (request ID, headers) & activity log
+│   ├── middleware/                # Request context (request ID, headers) and activity log
+│   ├── models/                    # SQLModel tables and DTOs (data transfer objects)
 │   ├── services/                  # Business logic and RBAC policy (auth, users, dashboards)
 │   └── main.py                    # FastAPI application initialization
-├── alembic/                       # Database migrations and environment setup
 ├── docs/                          # Zensical documentation source (Markdown)
-├── site/                          # Generated Zensical static documentation
 ├── scripts/                       # Prestart job, email template build, OpenAPI export
-├── traefik/                       # Traefik file-provider route configuration
 ├── tests/                         # Pytest suite: api/, core/, db/, middleware/
-├── .env.example                   # Template for environment variables
-├── .pre-commit-config.yaml        # Prek/Pre-commit hook configuration
-├── alembic.ini                    # Alembic configuration
-├── docker-compose.ci.yml          # Runs the test suite inside the image (CI)
-├── docker-compose.override.yml    # Container Orchestration Manifest for dev env
-├── docker-compose.yaml            # Production-shaped base stack
-├── Dockerfile                     # Multi-stage, non-root Production Build
-├── AGENTS.md                      # Rules for AI coding assistants (GEMINI.md points here)
-├── openapi.json                   # Committed API contract
+├── traefik/                       # Traefik file-provider route configuration
+│
+│   # Project docs
+├── README.md                      # Project overview and quick start
+├── CONTRIBUTING.md                # Contribution guidelines
+├── SECURITY.md                    # Security policy
+├── LICENSE                        # License terms
 ├── release-notes.md               # Change history
-├── pyproject.toml                 # Dependency management (uv)
-├── uv.lock                        # Deterministic dependency lock file
+├── AGENTS.md                      # Rules for AI coding assistants
+├── GEMINI.md                      # Gemini CLI context; imports AGENTS.md
+│
+│   # Configuration
+├── .env.example                   # Template for environment variables
+├── .pre-commit-config.yaml        # Prek/pre-commit hook configuration
+├── alembic.ini                    # Alembic configuration
+├── openapi.json                   # Committed API contract
 ├── zensical.toml                  # Zensical documentation configuration
-└── README.md                      # Project documentation
+│
+│   # Docker
+├── Dockerfile                     # Multi-stage, non-root production build
+├── docker-compose.yaml            # Production-shaped base stack
+├── docker-compose.override.yml    # Dev overrides: hot reload, pgAdmin, Mailpit, local Traefik
+├── docker-compose.ci.yml          # Runs the test suite inside the image (CI)
+│
+│   # Dependencies
+├── .python-version                # Python version used by uv
+├── pyproject.toml                 # Project metadata and dependencies (uv)
+└── uv.lock                        # Deterministic dependency lock file
 ```
-
 
 ## 🤖 AI-Driven Development
 

@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v8.0.0
       - name: Export locked runtime dependencies
-        run: uv export --frozen --no-dev --no-emit-project --no-hashes -o requirements.txt
+        run: uv export --frozen --no-dev --no-emit-project -o requirements.txt
       - name: Audit
         run: uvx pip-audit --strict --disable-pip -r requirements.txt
 
