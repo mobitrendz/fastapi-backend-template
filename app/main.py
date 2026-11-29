@@ -20,6 +20,8 @@ from app.core.logger import setup_logging
 from app.core.telemetry import setup_sentry, setup_tracing
 from app.db import database, initial_data
 from app.middleware.activity_logger import ActivityLoggerMiddleware
+from app.middleware.cloudfront_origin import CloudFrontOriginMiddleware
+from app.middleware.complete_after_app import CompleteAfterAppMiddleware
 from app.middleware.request_context import RequestContextMiddleware
 from app.models.generic import ProblemDetail
 
@@ -97,6 +99,12 @@ def create_app() -> FastAPI:
     if settings.ALLOWED_HOSTS != ["*"]:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.ALLOWED_HOSTS)
     app.add_middleware(RequestContextMiddleware)
+    if settings.DEFER_RESPONSE_UNTIL_COMPLETE:
+        app.add_middleware(CompleteAfterAppMiddleware)
+    if settings.ORIGIN_VERIFY_SECRET:
+        app.add_middleware(
+            CloudFrontOriginMiddleware, secret=settings.ORIGIN_VERIFY_SECRET
+        )
 
     # Routes
     app.include_router(health.router)

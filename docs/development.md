@@ -44,11 +44,12 @@ Every variable is documented inline in [`.env.example`](https://github.com/mobit
 | :--- | :--- |
 | Project | `ENVIRONMENT` (`local`, `ci`, `staging`, `production`), `PROJECT_NAME`, `STACK_NAME`, `DOMAIN`, `FRONTEND_HOST` |
 | HTTP | `API_V1_STR`, `BACKEND_CORS_ORIGINS`, `ALLOWED_HOSTS` |
+| AWS only | `DEFER_RESPONSE_UNTIL_COMPLETE`, `ORIGIN_VERIFY_SECRET` (leave off locally) |
 | Auth | `SECRET_KEY` (`openssl rand -hex 32`), `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS`, `EMAIL_RESET_TOKEN_EXPIRE_HOURS`, `ALGORITHM`, `JWT_ISSUER`, `JWT_AUDIENCE`, `MAX_FAILED_LOGIN_ATTEMPTS`, `ACCOUNT_LOCKOUT_MINUTES`, `PASSWORD_HISTORY_DEPTH` |
 | Super user | `SUPER_USER_NAME`, `SUPER_USER_EMAIL`, `SUPER_USER_PASSWORD` |
 | Database | `POSTGRES_*`, `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_RECYCLE_SECONDS`, `DB_STATEMENT_TIMEOUT_MS` |
 | pgAdmin (local only) | `PGADMIN_EMAIL`, `PGADMIN_PASSWORD` |
-| Email | `SMTP_*`, `EMAILS_FROM_EMAIL`, `EMAILS_FROM_NAME` |
+| Email | `SMTP_*`, `EMAILS_FROM_EMAIL`, `EMAILS_FROM_NAME`, `EMAIL_QUEUE_URL` (AWS only) |
 | Rate limiting | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_STORAGE_URI` |
 | Observability | `LOG_LEVEL`, `SENTRY_DSN`, `SENTRY_TRACES_SAMPLE_RATE`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `METRICS_ENABLED`, `AUDIT_RETENTION_DAYS` |
 
@@ -163,7 +164,7 @@ Coverage (branch-aware, minimum 90%) is reported on every run; configuration is 
 - The schema is created by running the **real Alembic migrations**, and `alembic check` guards against drift.
 - Every test starts from **empty tables**; use the `make_user`, `super_user`, `admin_user`, `normal_user` fixtures and `auth_headers(user)`.
 - Outgoing email is captured by the `outbox` fixture instead of being sent.
-- Tests are grouped by feature: `tests/api/test_auth.py`, `test_users.py` (full RBAC matrix), `test_todos.py`, `test_admin.py`, `test_platform.py` (health, errors, headers, rate limits), plus `tests/core`, `tests/db` and `tests/middleware`.
+- Tests are grouped by feature: `tests/api/test_auth.py`, `test_users.py` (full RBAC matrix), `test_todos.py`, `test_admin.py`, `test_platform.py` (health, errors, headers, rate limits), plus `tests/aws`, `tests/core`, `tests/db` and `tests/middleware`.
 
 ### Property-based & API fuzzing
 - **Hypothesis** covers hashing and input normalisation (`tests/core`).
@@ -186,7 +187,7 @@ Local email is captured by **Mailpit**:
 - **SMTP**: `localhost:1025` (inside Compose: `mailpit:1025`, set automatically)
 - **Web UI**: http://localhost:8025 or http://mail.fastapi-template.test
 
-Emails are sent with FastAPI `BackgroundTasks`, so SMTP latency never blocks a request. If SMTP is not configured (`SMTP_HOST` or `EMAILS_FROM_EMAIL` empty), sending is skipped with a warning.
+Endpoints send email with `app.core.email.queue_email`. By default it uses FastAPI `BackgroundTasks`, so SMTP latency never blocks a request. If `EMAIL_QUEUE_URL` is set (AWS), it puts the message on SQS and the worker (`app/aws/worker.py`) sends it. If SMTP is not configured (`SMTP_HOST` or `EMAILS_FROM_EMAIL` empty), sending is skipped with a warning.
 
 ## 🎨 Email Templates (MJML)
 

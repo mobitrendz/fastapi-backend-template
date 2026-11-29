@@ -7,6 +7,8 @@
 
 ### Added
 - System log entries include `request_id`, to match an error to the application logs.
+- **AWS free-tier deployment** (Lambda + CloudFront + S3, with Neon for Postgres): Terraform in `infra/aws`, the `deploy-aws.yml` (migrate, then deploy) and `infra.yml` workflows, and `scripts/build-lambda-zip.sh`. `deploy-aws.yml` deploys only from `v*.*.*` tags on `master`. See Deployment and ADR 0005.
+- Opt-in settings for serverless hosting: `DEFER_RESPONSE_UNTIL_COMPLETE` (finish the audit row and background tasks before the response completes), `ORIGIN_VERIFY_SECRET` (accept only CloudFront traffic and use `CloudFront-Viewer-Address` as the client IP) and `EMAIL_QUEUE_URL` (queue emails in SQS for the `app.aws.worker` function).
 
 ### Security
 - Upgraded dependencies with known CVEs: Starlette 1.10 (with FastAPI 0.165 and fastapi-pagination 0.16), PyJWT 2.15.1, python-multipart 0.0.34, urllib3 2.8.0, anyio, idna, certifi, dnspython, Mako and pydantic-settings.
@@ -14,6 +16,8 @@
 - CI: the pip-audit job exports a hashed requirements file; pip-audit 2.10 rejects `--disable-pip` without hashes.
 
 ### Changed
+- Docs: updated the README, Introduction, Tech Stack and Development pages for the AWS deployment, and corrected the README test count.
+- Endpoints send email through `app.core.email.queue_email` (`BackgroundTasks` by default, SQS when `EMAIL_QUEUE_URL` is set).
 - Docs: added Claude Code setup, project instructions, commands and secret protection to the AI-Driven Development page.
 - Docs: updated the Project Structure tree on the Introduction page (added missing root files, clarified descriptions, reordered entries, removed the gitignored `site/`).
 

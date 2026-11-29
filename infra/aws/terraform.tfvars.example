@@ -1,0 +1,25 @@
+# Copy to terraform.tfvars (gitignored) and fill in. Never commit the real file.
+
+region = "us-east-1"
+
+# Leave empty on the first apply, then paste the `public_url` output here and
+# apply again (FRONTEND_HOST and email links use it).
+public_url = ""
+
+# openssl rand -hex 32
+secret_key = "changethis-to-64-hex-characters"
+
+super_user_email    = "admin@example.com"
+super_user_password = "changethis"
+
+# Neon: Dashboard -> Connect -> turn "Connection pooling" OFF (direct endpoint)
+postgres_server   = "ep-example-123456.us-east-1.aws.neon.tech"
+postgres_db       = "neondb"
+postgres_user     = "neondb_owner"
+postgres_password = "changethis"
+
+# Optional email. SES sandbox: verify the sender and every recipient first.
+# smtp_host         = "email-smtp.us-east-1.amazonaws.com"
+# smtp_user         = "AKIA..."
+# smtp_password     = "..."
+# emails_from_email = "you@example.com"

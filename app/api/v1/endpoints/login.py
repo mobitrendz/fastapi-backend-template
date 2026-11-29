@@ -95,8 +95,8 @@ async def recover_password(
         email_data = email_utils.generate_reset_password_email(
             email_to=user.email, token=token
         )
-        background_tasks.add_task(
-            email_utils.send_email,
+        await email_utils.queue_email(
+            background_tasks,
             email_to=user.email,
             subject=email_data.subject,
             html_content=email_data.html_content,
