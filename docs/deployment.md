@@ -127,29 +127,193 @@ There is no VPC, NAT gateway, load balancer, RDS or ElastiCache, and nothing els
 
 ### First-time setup
 
-1. **Neon:** create a project (or reuse an existing one). Copy the **direct** connection details: in the Neon dashboard, turn **Connection pooling** off so the host has no `-pooler`.
-2. **Terraform** (≥ 1.10, with AWS credentials for your account):
-    ```bash
-    cd infra/aws
-    cp terraform.tfvars.example terraform.tfvars   # fill in secrets and Neon details
-    terraform init
-    terraform apply
-    ```
-    Copy the `public_url` output (`https://dxxxx.cloudfront.net`) into `public_url` in `terraform.tfvars` and run `terraform apply` again. The first apply cannot know the URL yet, and `FRONTEND_HOST` and email links need it. If the account already has a GitHub OIDC provider, set `create_github_oidc_provider = false`.
-3. **Backend repository:** create a GitHub environment named `production` and add these values:
+These steps assume you are new to AWS and Terraform. Terraform creates the AWS resources once; after that, pushing a version tag makes GitHub Actions deploy your code into them.
 
-    | Kind | Name | Value |
-    | :--- | :--- | :--- |
-    | Variable | `PUBLIC_URL` | `public_url` output |
-    | Variable | `AWS_REGION` | Terraform `region` |
-    | Variable | `AWS_DEPLOY_ROLE_ARN` | `deploy_role_backend_arn` output |
-    | Variable | `AWS_API_FUNCTION`, `AWS_WORKER_FUNCTION` | `api_function_name`, `worker_function_name` outputs |
-    | Variable | `POSTGRES_SERVER`, `POSTGRES_DB`, `POSTGRES_USER` | Neon direct endpoint |
-    | Variable | `SUPER_USER_EMAIL` (optional: `SUPER_USER_NAME`, `PROJECT_NAME`, `STACK_NAME`) | Same values as in `terraform.tfvars` |
-    | Secret | `SECRET_KEY`, `SUPER_USER_PASSWORD`, `POSTGRES_PASSWORD` | Same values as in `terraform.tfvars` |
+Before you start, you need:
 
-4. **Frontend repository:** add its `production` environment variables (see the frontend's "Deploying the App" docs).
-5. **Deploy:** push a `v*.*.*` tag, or run **Deploy to AWS** manually, in both repositories. The backend deploys only from a version tag on a commit in `master`: a manual run must select such a tag, not a branch. The backend job migrates and seeds Neon, uploads the zip to both functions, then checks `GET <public_url>/health/ready`.
+- an AWS account and a [Neon](https://neon.com) account;
+- the backend and [frontend](https://github.com/mobitrendz/react-frontend-template) repositories on GitHub, with the code you want to deploy merged into `master`;
+- a local clone of both. The install commands below use [Homebrew](https://brew.sh) on macOS.
+
+Being signed in to the AWS website does not sign in your terminal; step 3 does that.
+
+#### 1. Prepare the AWS account
+
+1. Don't use the root user (the email you signed up with) for daily work. In **IAM → Users**, create a user with console access and attach the `AdministratorAccess` and `SignInLocalDevelopmentAccess` policies. Turn on MFA, then sign in as that user. Access this broad suits a personal learning account; limit it in a shared one.
+2. Set a cost alert: **Billing and Cost Management → Budgets → Create budget → Zero spend budget**. If the IAM user cannot open Billing, sign in as the root user for this step, or enable **IAM user and role access to Billing information** in the account settings. A budget sends alerts; it does not stop spending.
+3. If this account may have been used for an earlier deployment, select the region, open **Lambda** and look for `fastapi-template-api` (`<name>-api` if you changed `name`). If it exists and you don't have the matching `terraform.tfstate`, stop: Terraform does not know about those resources. Find the state file, or remove the old resources, before you continue.
+
+#### 2. Install the tools
+
+You need the AWS CLI 2.32.0 or newer (for `aws login`) and Terraform 1.10 or newer.
+
+```bash
+brew install awscli
+brew tap hashicorp/tap
+brew install hashicorp/tap/terraform
+aws --version
+terraform version
+```
+
+For other systems, see the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) and [Terraform](https://developer.hashicorp.com/terraform/install) install pages.
+
+#### 3. Sign in from the terminal
+
+```bash
+aws login                      # opens the browser; choose your region, e.g. us-east-1
+aws sts get-caller-identity    # should show your IAM user
+```
+
+If Terraform reports that it cannot find credentials, export them in the same terminal and run Terraform again. These credentials are temporary, so repeat this when they expire.
+
+```bash
+eval "$(aws configure export-credentials --format env)"
+```
+
+#### 4. Create the database in Neon
+
+1. Create a project (or reuse an existing one) in an AWS region close to your app, ideally the same as the Terraform `region` (`us-east-1` by default). Choose PostgreSQL 18, which local development and CI use.
+2. Click **Connect** and turn **Connection pooling** off to get the **direct** connection details.
+3. Note the host, database, user and password. The host must not contain `-pooler`: migrations need a direct connection.
+
+#### 5. Fill in the Terraform settings
+
+Run Terraform from an up-to-date `master`, so that the infrastructure matches the code you deploy.
+
+```bash
+git status                     # should be clean
+git switch master
+git pull --ff-only
+cd infra/aws
+cp -n terraform.tfvars.example terraform.tfvars   # keeps an existing file
+openssl rand -hex 32           # use the output as secret_key
+```
+
+Set these values in `terraform.tfvars`:
+
+| Setting | Value |
+| :--- | :--- |
+| `region` | The AWS region, e.g. `us-east-1` |
+| `public_url` | `""` for now |
+| `secret_key` | The generated value (at least 32 characters) |
+| `super_user_email` | The email of the app's first admin |
+| `super_user_password` | A new, strong password |
+| `postgres_server` | The Neon host only, not the whole connection string |
+| `postgres_db`, `postgres_user`, `postgres_password` | From Neon |
+
+!!! important "Using your own repositories"
+    The GitHub deploy roles only trust the repositories named in these settings. If you forked or copied the template, also set `github_owner`, `backend_repo` and `frontend_repo`. Their defaults are in `infra/aws/variables.tf`.
+
+Email is optional and can be added later (see [Email](#email-optional)). Without it the app works, but sends no password-reset emails. `terraform.tfvars` is gitignored: never commit or share it.
+
+#### 6. Create the AWS resources
+
+An AWS account can have only one GitHub OIDC provider. Check whether yours already has it:
+
+```bash
+aws iam list-open-id-connect-providers
+```
+
+If the list includes `token.actions.githubusercontent.com` and this Terraform state did not create it, add `create_github_oidc_provider = false` to `terraform.tfvars`. Then, from `infra/aws`:
+
+```bash
+terraform init     # downloads the providers
+terraform plan     # preview; creates nothing
+terraform apply    # review the plan, then type: yes
+```
+
+On a first deployment the plan should only **add** resources, with 0 to change and 0 to destroy. If it shows anything else, stop and find out why. Creating the CloudFront distribution can take several minutes.
+
+#### 7. Set the public URL
+
+The first apply cannot know the CloudFront URL, and `FRONTEND_HOST` and email links need it. Copy the `public_url` output into `terraform.tfvars`, without a trailing slash:
+
+```hcl
+public_url = "https://dxxxxxxxx.cloudfront.net"
+```
+
+```bash
+terraform apply
+terraform output    # keep these values for steps 8 and 9
+```
+
+The app does not work yet: Terraform creates the functions with placeholder code.
+
+!!! warning "Keep the Terraform state"
+    `infra/aws/terraform.tfstate` is how Terraform tracks your resources, and it contains secrets. Don't delete or commit it. Back it up somewhere private, and update the backup after later applies.
+
+#### 8. Configure the backend repository
+
+In the backend repository on GitHub, go to **Settings → Environments → New environment** and name it exactly `production`. If you restrict which branches and tags can use it, allow `v*.*.*` tags.
+
+| Kind | Name | Value |
+| :--- | :--- | :--- |
+| Variable | `PUBLIC_URL` | `public_url` output |
+| Variable | `AWS_REGION` | Terraform `region` |
+| Variable | `AWS_DEPLOY_ROLE_ARN` | `deploy_role_backend_arn` output |
+| Variable | `AWS_API_FUNCTION`, `AWS_WORKER_FUNCTION` | `api_function_name`, `worker_function_name` outputs |
+| Variable | `POSTGRES_SERVER`, `POSTGRES_DB`, `POSTGRES_USER` | Neon direct endpoint |
+| Variable | `SUPER_USER_EMAIL` (optional: `SUPER_USER_NAME`, `PROJECT_NAME`, `STACK_NAME`) | Same values as in `terraform.tfvars` |
+| Secret | `SECRET_KEY`, `SUPER_USER_PASSWORD`, `POSTGRES_PASSWORD` | Same values as in `terraform.tfvars` |
+
+GitHub needs no AWS access keys: the workflow gets temporary credentials through OIDC.
+
+#### 9. Configure the frontend repository
+
+Create a `production` environment in the frontend repository too, with these **variables**:
+
+| Name | Value |
+| :--- | :--- |
+| `PUBLIC_URL` | `public_url` output (also the app's API URL) |
+| `AWS_REGION` | Terraform `region` |
+| `AWS_DEPLOY_ROLE_ARN` | `deploy_role_frontend_arn` output (**not** the backend role) |
+| `AWS_FRONTEND_BUCKET` | `frontend_bucket` output |
+| `AWS_CLOUDFRONT_DISTRIBUTION_ID` | `cloudfront_distribution_id` output |
+
+#### 10. Deploy the backend
+
+Pushing a `v*.*.*` tag starts a real deployment. Deploy the backend first. Replace `vX.Y.Z` with the next unused version:
+
+```bash
+git fetch origin --tags
+git tag -a vX.Y.Z origin/master -m "Release vX.Y.Z"
+git push origin vX.Y.Z
+```
+
+The tag does not change the version number or release notes in the code. It also starts the [GHCR release](#releases-ghcr) workflow.
+
+Open **Actions → Deploy to AWS**. The job migrates and seeds Neon (creating the first admin), uploads the zip to both functions, then checks `GET <public_url>/health/ready`. Wait for it to pass.
+
+You can also run **Deploy to AWS** manually, but you must select a version tag, not a branch. The backend deploys only from a version tag on a commit in `master`.
+
+#### 11. Deploy the frontend
+
+In your frontend clone, create and push a tag the same way (the two repositories are versioned separately), then wait for its **Deploy to AWS** workflow to pass.
+
+#### 12. Check the app
+
+- `<public_url>/health/ready` succeeds.
+- `<public_url>/docs` shows the API docs, which are public.
+- `<public_url>` shows the app, and you can log in with the admin email and password.
+
+The first request can be slow while Lambda and Neon wake up.
+
+#### Troubleshooting
+
+| Problem | What to check |
+| :--- | :--- |
+| `No valid credential sources` | Sign in again or export the credentials (step 3). |
+| The OIDC provider already exists | Set `create_github_oidc_provider = false` (step 6). |
+| CloudFront says the account must be verified | Contact AWS Support. |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role ARN, `github_owner` and repository names, and that the environment is named `production`. |
+| The migration step fails | The Neon values, a host without `-pooler`, and the GitHub secrets. |
+| The health check fails | **CloudWatch → Log groups → `/aws/lambda/<name>-api`** (`<name>` defaults to `fastapi-template`). |
+
+After fixing GitHub settings, use **Re-run failed jobs**. If you change `terraform.tfvars`, run `terraform apply` again. If the fix needs a code change, merge it into `master` and push a new tag.
+
+#### Remove the deployment
+
+From `infra/aws`, run `terraform destroy` and review the list before you confirm. It does not delete the Neon project; delete that in Neon if you no longer need its data.
 
 ### Email (optional)
 
