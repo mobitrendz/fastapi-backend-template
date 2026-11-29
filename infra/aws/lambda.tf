@@ -139,19 +139,25 @@ resource "aws_lambda_function_url" "api" {
   authorization_type = "NONE"
 }
 
-# Since October 2025 a public Function URL needs both statements.
-resource "aws_lambda_permission" "api_url" {
-  statement_id           = "FunctionURLAllowPublicAccess"
-  action                 = "lambda:InvokeFunctionUrl"
-  function_name          = aws_lambda_function.api.function_name
-  principal              = "*"
-  function_url_auth_type = "NONE"
+# Since October 2025 a public Function URL needs two permission statements. The
+# AWS provider adds both when it creates a URL with authorization_type "NONE", so
+# don't declare them here: AWS rejects a duplicate statement ID.
+#
+# Earlier versions of this file did declare them. These blocks drop them from the
+# Terraform state without deleting them in AWS: the provider only adds its
+# statements when it creates the URL, so a deleted one would not come back.
+removed {
+  from = aws_lambda_permission.api_url
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "aws_lambda_permission" "api_url_invoke" {
-  statement_id             = "FunctionURLInvokeAllowPublicAccess"
-  action                   = "lambda:InvokeFunction"
-  function_name            = aws_lambda_function.api.function_name
-  principal                = "*"
-  invoked_via_function_url = true
+removed {
+  from = aws_lambda_permission.api_url_invoke
+
+  lifecycle {
+    destroy = false
+  }
 }
