@@ -381,7 +381,13 @@ On a first deployment the plan should only **add** resources, with 0 to change a
 
 #### 7. Set the public URL
 
-The first apply cannot know the CloudFront URL, and `FRONTEND_HOST` and email links need it. Copy the `public_url` output into `terraform.tfvars`, without a trailing slash:
+The first apply cannot know the CloudFront URL, and `FRONTEND_HOST` and email links need it. `terraform apply` prints it as `public_url` under `Outputs` when it finishes. To show it again, for example after you fixed a failed apply, run this from `infra/aws`:
+
+```bash
+terraform output public_url
+```
+
+Copy the URL into `terraform.tfvars`, without a trailing slash:
 
 ```hcl
 public_url = "https://dxxxxxxxx.cloudfront.net"
@@ -459,6 +465,7 @@ The first request can be slow while Lambda and Neon wake up.
 | :--- | :--- |
 | `No valid credential sources` | Sign in again or export the credentials (step 3). |
 | The OIDC provider already exists | Set `create_github_oidc_provider = false` (step 6). |
+| `The statement id (...) provided already exists` (Lambda permission) | Your code declares a permission that the AWS provider already adds. Update to the latest code, which leaves these permissions to the provider, then run `terraform init` and `terraform plan` again. You don't need to import anything. |
 | CloudFront says the account must be verified | Contact AWS Support. |
 | `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role ARN, `github_owner` and repository names, and that the environment is named `production`. |
 | The migration step fails | The Neon values, a host without `-pooler`, and the GitHub secrets. |
