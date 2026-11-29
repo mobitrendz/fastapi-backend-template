@@ -10,6 +10,10 @@
 - **AWS free-tier deployment** (Lambda + CloudFront + S3, with Neon for Postgres): Terraform in `infra/aws`, the `deploy-aws.yml` (migrate, then deploy) and `infra.yml` workflows, and `scripts/build-lambda-zip.sh`. `deploy-aws.yml` deploys only from `v*.*.*` tags on `master`. See Deployment and ADR 0005.
 - Opt-in settings for serverless hosting: `DEFER_RESPONSE_UNTIL_COMPLETE` (finish the audit row and background tasks before the response completes), `ORIGIN_VERIFY_SECRET` (accept only CloudFront traffic and use `CloudFront-Viewer-Address` as the client IP) and `EMAIL_QUEUE_URL` (queue emails in SQS for the `app.aws.worker` function).
 
+### Fixed
+- Terraform: the first `terraform apply` no longer fails with "The statement id (FunctionURLAllowPublicAccess) provided already exists". The AWS provider (now `~> 6.74`) adds the public Function URL permissions itself. On existing deployments, `removed` blocks drop the old permission resources from the state and keep them in AWS.
+- Docs: the AWS setup shows how to print `public_url` with `terraform output`, and troubleshooting covers the permission error.
+
 ### Security
 - Upgraded dependencies with known CVEs: Starlette 1.10 (with FastAPI 0.165 and fastapi-pagination 0.16), PyJWT 2.15.1, python-multipart 0.0.34, urllib3 2.8.0, anyio, idna, certifi, dnspython, Mako and pydantic-settings.
 - Docker runtime image now runs `apt-get upgrade` so Debian security fixes (e.g. libzstd1 CVE-2026-124851) apply without waiting for a new base tag.
