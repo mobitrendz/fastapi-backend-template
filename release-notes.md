@@ -18,6 +18,8 @@
 ### Changed
 - Docs: expanded the AWS first-time setup on the Deployment page into a step-by-step guide for readers new to AWS and Terraform, with troubleshooting and removal steps.
 - Docs: updated the README, Introduction, Tech Stack and Development pages for the AWS deployment, and corrected the README test count.
+- Docs: the AWS cost alert step now asks for your minimum budget instead of requiring a zero spend budget.
+- Docs: added AWS CLI and Terraform install steps for macOS (Apple Silicon and Intel), Windows, Linux and other systems, with PowerShell versions of the setup commands.
 - Endpoints send email through `app.core.email.queue_email` (`BackgroundTasks` by default, SQS when `EMAIL_QUEUE_URL` is set).
 - Docs: added Claude Code setup, project instructions, commands and secret protection to the AI-Driven Development page.
 - Docs: updated the Project Structure tree on the Introduction page (added missing root files, clarified descriptions, reordered entries, removed the gitignored `site/`).

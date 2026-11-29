@@ -127,35 +127,161 @@ There is no VPC, NAT gateway, load balancer, RDS or ElastiCache, and nothing els
 
 ### First-time setup
 
-These steps assume you are new to AWS and Terraform. Terraform creates the AWS resources once; after that, pushing a version tag makes GitHub Actions deploy your code into them.
+Terraform creates the AWS resources once; after that, pushing a version tag makes GitHub Actions deploy your code into them.
 
 Before you start, you need:
 
 - an AWS account and a [Neon](https://neon.com) account;
 - the backend and [frontend](https://github.com/mobitrendz/react-frontend-template) repositories on GitHub, with the code you want to deploy merged into `master`;
-- a local clone of both. The install commands below use [Homebrew](https://brew.sh) on macOS.
+- a local clone of both.
 
-Being signed in to the AWS website does not sign in your terminal; step 3 does that.
+Step 2 has install commands for macOS, Windows and Linux.
 
 #### 1. Prepare the AWS account
 
-1. Don't use the root user (the email you signed up with) for daily work. In **IAM → Users**, create a user with console access and attach the `AdministratorAccess` and `SignInLocalDevelopmentAccess` policies. Turn on MFA, then sign in as that user. Access this broad suits a personal learning account; limit it in a shared one.
-2. Set a cost alert: **Billing and Cost Management → Budgets → Create budget → Zero spend budget**. If the IAM user cannot open Billing, sign in as the root user for this step, or enable **IAM user and role access to Billing information** in the account settings. A budget sends alerts; it does not stop spending.
+1. Don't use the root user for daily work. In **IAM → Users**, create a user with console access and attach the `AdministratorAccess` and `SignInLocalDevelopmentAccess` policies. Turn on MFA, then sign in as that user. Access this broad suits a personal learning account; limit it in a shared one.
+2. Set a cost alert: **Billing and Cost Management → Budgets → Create budget**, with your minimum budget: the smallest amount you want to be alerted about. The **Zero spend budget** template alerts as soon as you are charged. An existing budget is fine if it has an active alert and a current email address. If the IAM user cannot open Billing, sign in as the root user for this step, or enable **IAM user and role access to Billing information** in the account settings. A budget sends alerts; it does not stop spending.
 3. If this account may have been used for an earlier deployment, select the region, open **Lambda** and look for `fastapi-template-api` (`<name>-api` if you changed `name`). If it exists and you don't have the matching `terraform.tfstate`, stop: Terraform does not know about those resources. Find the state file, or remove the old resources, before you continue.
 
 #### 2. Install the tools
 
-You need the AWS CLI 2.32.0 or newer (for `aws login`) and Terraform 1.10 or newer.
+You need the AWS CLI 2.32.0 or newer (for `aws login`) and Terraform 1.10 or newer. Both are installed on your computer, not in the project, so don't add them with `uv`. Follow the tab for your system.
+
+=== "macOS (Apple Silicon)"
+
+    **AWS CLI**, with the official AWS installer:
+
+    ```bash
+    curl "https://awscli.amazonaws.com/AWSCLIV2.pkg" -o "AWSCLIV2.pkg"
+    sudo installer -pkg AWSCLIV2.pkg -target /
+    ```
+
+    If you prefer [Homebrew](https://brew.sh), run `brew install awscli` instead.
+
+    **Terraform**, with HashiCorp's Homebrew tap:
+
+    ```bash
+    brew tap hashicorp/tap
+    brew install hashicorp/tap/terraform
+    ```
+
+    Without Homebrew, download the macOS **ARM64** zip from the [Terraform install page](https://developer.hashicorp.com/terraform/install), unzip it and move `terraform` to a folder in your `PATH`.
+
+=== "macOS (Intel)"
+
+    **AWS CLI**, with the official AWS installer:
+
+    ```bash
+    curl "https://awscli.amazonaws.com/AWSCLIV2.pkg" -o "AWSCLIV2.pkg"
+    sudo installer -pkg AWSCLIV2.pkg -target /
+    ```
+
+    Avoid `brew install awscli` on Intel. Homebrew [no longer supports Intel Macs](https://docs.brew.sh/Support-Tiers) and expects to stop running on them in or after September 2027. Its [`awscli` formula](https://formulae.brew.sh/formula/awscli) lists no prebuilt Intel package, so Homebrew may have to build it from source.
+
+    **Terraform**, with HashiCorp's Homebrew tap:
+
+    ```bash
+    brew tap hashicorp/tap
+    brew install hashicorp/tap/terraform
+    ```
+
+    Without Homebrew, or if it fails, download the macOS **AMD64** zip from the [Terraform install page](https://developer.hashicorp.com/terraform/install), unzip it and move `terraform` to a folder in your `PATH`.
+
+=== "Windows"
+
+    You need a Microsoft-supported version of 64-bit Windows.
+
+    **AWS CLI**, with the official MSI installer. This installs it for all users and needs admin rights:
+
+    ```powershell
+    msiexec.exe /i https://awscli.amazonaws.com/AWSCLIV2.msi
+    ```
+
+    Without admin rights, install it for your user only with `https://awscli.amazonaws.com/AWSCLIV2-User.msi`.
+
+    **Terraform:**
+
+    1. From the [Terraform install page](https://developer.hashicorp.com/terraform/install), download the Windows zip for your processor: **AMD64** for most PCs, **ARM64** for ARM devices.
+    2. Unzip it into a permanent folder, such as `C:\terraform`.
+    3. Add that folder to your `Path` environment variable.
+
+    Open a new PowerShell window afterwards, so that both commands are found. The PowerShell commands in the later steps assume this setup.
+
+=== "Linux"
+
+    These steps also apply to Windows Subsystem for Linux (WSL).
+
+    **AWS CLI**, with the official installer. It needs `curl` and `unzip`. For x86_64:
+
+    ```bash
+    curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+    unzip awscliv2.zip
+    sudo ./aws/install
+    ```
+
+    For ARM (`uname -m` shows `aarch64`):
+
+    ```bash
+    curl "https://awscli.amazonaws.com/awscli-exe-linux-aarch64.zip" -o "awscliv2.zip"
+    unzip awscliv2.zip
+    sudo ./aws/install
+    ```
+
+    **Terraform**, from HashiCorp's package repository. Run the commands for your distribution.
+
+    Ubuntu or Debian:
+
+    ```bash
+    sudo apt-get update && sudo apt-get install -y gnupg software-properties-common
+    wget -O- https://apt.releases.hashicorp.com/gpg | gpg --dearmor | sudo tee /usr/share/keyrings/hashicorp-archive-keyring.gpg > /dev/null
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(grep -oP '(?<=UBUNTU_CODENAME=).*' /etc/os-release || lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
+    sudo apt-get update && sudo apt-get install -y terraform
+    ```
+
+    RHEL or CentOS:
+
+    ```bash
+    sudo yum install -y yum-utils
+    sudo yum-config-manager --add-repo https://rpm.releases.hashicorp.com/RHEL/hashicorp.repo
+    sudo yum -y install terraform
+    ```
+
+    Fedora:
+
+    ```bash
+    sudo dnf install -y dnf-plugins-core
+    sudo dnf config-manager addrepo --from-repofile=https://rpm.releases.hashicorp.com/fedora/hashicorp.repo
+    sudo dnf -y install terraform
+    ```
+
+    Amazon Linux 2023:
+
+    ```bash
+    sudo dnf install -y dnf-plugins-core
+    sudo dnf config-manager --add-repo https://rpm.releases.hashicorp.com/AmazonLinux/hashicorp.repo
+    sudo dnf -y install terraform
+    ```
+
+    Amazon Linux 2:
+
+    ```bash
+    sudo yum install -y yum-utils
+    sudo yum-config-manager --add-repo https://rpm.releases.hashicorp.com/AmazonLinux/hashicorp.repo
+    sudo yum -y install terraform
+    ```
+
+    On other distributions, use the Linux zip from the [Terraform install page](https://developer.hashicorp.com/terraform/install).
+
+**Other systems:** HashiCorp also offers Terraform binaries for FreeBSD, OpenBSD and Solaris. AWS documents AWS CLI installers only for macOS, Windows and Linux, so on other systems, use a Linux machine or virtual machine for this setup.
+
+Check both versions:
 
 ```bash
-brew install awscli
-brew tap hashicorp/tap
-brew install hashicorp/tap/terraform
 aws --version
 terraform version
 ```
 
-For other systems, see the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) and [Terraform](https://developer.hashicorp.com/terraform/install) install pages.
+Use one install method per tool, so that you don't end up with two copies. Update each tool the same way you installed it. For other options and update steps, see the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) and [Terraform](https://developer.hashicorp.com/terraform/install) install pages.
 
 #### 3. Sign in from the terminal
 
@@ -164,11 +290,23 @@ aws login                      # opens the browser; choose your region, e.g. us-
 aws sts get-caller-identity    # should show your IAM user
 ```
 
+If the machine has no browser (for example a remote server, or possibly WSL), use `aws login --remote`. Open the URL it prints on another device, then paste the authorization code back into the terminal.
+
 If Terraform reports that it cannot find credentials, export them in the same terminal and run Terraform again. These credentials are temporary, so repeat this when they expire.
 
-```bash
-eval "$(aws configure export-credentials --format env)"
-```
+=== "macOS / Linux / WSL"
+
+    ```bash
+    eval "$(aws configure export-credentials --format env)"
+    ```
+
+=== "Windows PowerShell"
+
+    ```powershell
+    aws configure export-credentials --format powershell
+    ```
+
+    This prints `$Env:` lines. Paste them into the same window and press Enter. They contain secrets, so don't share them.
 
 #### 4. Create the database in Neon
 
@@ -180,14 +318,31 @@ eval "$(aws configure export-credentials --format env)"
 
 Run Terraform from an up-to-date `master`, so that the infrastructure matches the code you deploy.
 
-```bash
-git status                     # should be clean
-git switch master
-git pull --ff-only
-cd infra/aws
-cp -n terraform.tfvars.example terraform.tfvars   # keeps an existing file
-openssl rand -hex 32           # use the output as secret_key
-```
+=== "macOS / Linux / WSL"
+
+    ```bash
+    git status                     # should be clean
+    git switch master
+    git pull --ff-only
+    cd infra/aws
+    cp -n terraform.tfvars.example terraform.tfvars   # keeps an existing file
+    openssl rand -hex 32           # use the output as secret_key
+    ```
+
+=== "Windows PowerShell"
+
+    ```powershell
+    git status                     # should be clean
+    git switch master
+    git pull --ff-only
+    cd infra/aws
+    # Copies only if the file doesn't exist yet
+    if (-not (Test-Path terraform.tfvars)) { Copy-Item terraform.tfvars.example terraform.tfvars }
+    # Use the output as secret_key
+    $bytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    -join ($bytes | ForEach-Object { $_.ToString("x2") })
+    ```
 
 Set these values in `terraform.tfvars`:
 
