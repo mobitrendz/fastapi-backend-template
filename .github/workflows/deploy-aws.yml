@@ -1,0 +1,90 @@
+name: Deploy to AWS
+
+# Free-tier AWS deployment (docs/deployment.md): migrate Neon, then ship the
+# Lambda package. Infrastructure is created once with Terraform (infra/aws).
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC -> AWS deploy role (no stored AWS keys)
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Migrate and deploy
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      # Settings that scripts/prestart.sh needs (app/core/config.py).
+      ENVIRONMENT: production
+      PROJECT_NAME: ${{ vars.PROJECT_NAME || 'FastAPI Backend Template' }}
+      STACK_NAME: ${{ vars.STACK_NAME || 'fastapi-backend-template' }}
+      FRONTEND_HOST: ${{ vars.PUBLIC_URL }}
+      SECRET_KEY: ${{ secrets.SECRET_KEY }}
+      SUPER_USER_NAME: ${{ vars.SUPER_USER_NAME || 'Admin' }}
+      SUPER_USER_EMAIL: ${{ vars.SUPER_USER_EMAIL }}
+      SUPER_USER_PASSWORD: ${{ secrets.SUPER_USER_PASSWORD }}
+      # Neon direct endpoint (not -pooler): migrations need a session.
+      POSTGRES_SERVER: ${{ vars.POSTGRES_SERVER }}
+      POSTGRES_DB: ${{ vars.POSTGRES_DB }}
+      POSTGRES_USER: ${{ vars.POSTGRES_USER }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      POSTGRES_SSLMODE: verify-full
+      PGSSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # full history for the ancestry check below
+
+      # Covers manual runs too. Must stay ahead of migrations and AWS steps.
+      - name: Require a version tag on master
+        run: |
+          if [[ "$GITHUB_REF" != refs/tags/v*.*.* ]]; then
+            echo "::error::Deploy from a v*.*.* tag, not $GITHUB_REF."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/master; then
+            echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on master."
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v8.0.0
+        with:
+          enable-cache: true
+
+      - name: Install runtime dependencies
+        run: uv sync --frozen --no-dev
+
+      # Before the new code goes live, so migrations must stay compatible with
+      # the running version (ADR 0003). A failure stops the deploy here.
+      - name: Apply migrations and seed data
+        run: uv run --no-sync ./scripts/prestart.sh
+
+      - name: Build Lambda package
+        run: ./scripts/build-lambda-zip.sh
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Update Lambda functions
+        env:
+          FUNCTIONS: ${{ vars.AWS_WORKER_FUNCTION }} ${{ vars.AWS_API_FUNCTION }}
+        run: |
+          for fn in $FUNCTIONS; do
+            echo "Updating $fn"
+            aws lambda update-function-code --function-name "$fn" \
+              --zip-file fileb://build/lambda.zip --query LastUpdateStatus --output text
+            aws lambda wait function-updated-v2 --function-name "$fn"
+          done
+
+      # The first request after a deploy is a cold start; retry briefly.
+      - name: Smoke test
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "${{ vars.PUBLIC_URL }}/health/ready"

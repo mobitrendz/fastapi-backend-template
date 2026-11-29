@@ -45,6 +45,17 @@ This document provides a comprehensive overview of the technologies, tools, and 
 - 🦀 **Zensical** — Ultra-fast, Rust-powered documentation generator for this project.
 - 🤖 **AI coding assistants** — Gemini CLI, Google Antigravity, Claude Code, Codex, Copilot and others, all following [`AGENTS.md`](ai-development.md).
 
+## ☁️ AWS Deployment (Optional)
+
+Used only by the [AWS free-tier deployment](deployment.md); the Docker Compose stack needs none of them.
+
+- ⚙️ **AWS Lambda + Lambda Web Adapter** — Runs the API and the worker with the normal Uvicorn server.
+- 🌐 **CloudFront + S3** — One address for the React app and the API.
+- 📬 **SQS (boto3)** — Email queue with a dead-letter queue.
+- ⏰ **EventBridge Scheduler** — Daily audit-record purge.
+- 🐘 **Neon** — Hosted PostgreSQL.
+- 🏗️ **Terraform** — Infrastructure as code (`infra/aws`).
+
 ## 🧪 Quality Assurance
 - 🧪 **Pytest & Coverage** — Mature testing framework with detailed coverage reporting.
 - 🐳 **Testcontainers** — Isolated, containerized integration testing against real PostgreSQL and real migrations.

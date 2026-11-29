@@ -42,9 +42,10 @@ An enterprise-grade, async FastAPI template under active development. It provide
 - **Audit Trail**: pure-ASGI middleware records each API request as a user activity after the response is sent; probes and docs are skipped; a retention job prunes old rows.
 - **Observability**: JSON logs for all loggers with `request_id` / `user_id` / `trace_id`, Prometheus `/metrics`, opt-in **OpenTelemetry** tracing and **Sentry**, and `/health/live` + `/health/ready` probes.
 - **Hardened HTTP**: request IDs, security headers (CSP, HSTS, nosniff, frame denial), optional trusted-host checks, GZip, proxy-aware client IPs.
-- **Transactional Email**: MJML templates (compiled HTML committed, autoescaped) sent via background tasks; Mailpit locally.
+- **Transactional Email**: MJML templates (compiled HTML committed, autoescaped) sent via background tasks (or an SQS queue on AWS); Mailpit locally.
 - **Production-shaped Containers**: non-root image with a health check; migrations run as a separate `prestart` job; Traefik with health-checked routing; dev tooling isolated in the Compose override.
-- **Quality & Supply Chain**: Ruff, strict Mypy, Bandit, 213 tests (about 97% branch coverage) against real migrations, Schemathesis API fuzzing, an OpenAPI contract check, pip-audit, TruffleHog, CodeQL, Trivy, Dependabot, and signed GHCR images with SBOM and provenance.
+- **Quality & Supply Chain**: Ruff, strict Mypy, Bandit, 246 tests (about 98% branch coverage) against real migrations, Schemathesis API fuzzing, an OpenAPI contract check, pip-audit, TruffleHog, CodeQL, Trivy, Dependabot, and signed GHCR images with SBOM and provenance.
+- **Optional AWS Free-Tier Deployment**: Terraform for Lambda, CloudFront, S3 and SQS, with Neon for PostgreSQL and a GitHub Actions deploy that migrates first. See [AWS Free Tier](docs/deployment.md#️-aws-free-tier-lambda--cloudfront--neon).
 - **AI-Assisted Development**: one rule set for all assistants in [AGENTS.md](AGENTS.md) (imported by [GEMINI.md](GEMINI.md)); see the [AI Development guide](docs/ai-development.md).
 
 ---
@@ -67,17 +68,19 @@ app/
 │   └── v1/
 │       ├── router.py        # Mounts all v1 routers
 │       └── endpoints/       # login, users, todos, activities, dashboard, admin_dashboard
+├── aws/                     # worker.py: Lambda worker for queued emails and the audit purge
 ├── core/                    # config, security, exceptions, email, logger, telemetry, limiter
 ├── crud/                    # user, todo, activity, system_log (no HTTP; only ToDo visibility rules)
 ├── db/                      # database.py, initial_data.py (seed), maintenance.py (retention)
 ├── email-templates/         # MJML sources (src/) and compiled HTML (build/)
-├── middleware/              # request_context.py, activity_logger.py (pure ASGI)
+├── middleware/              # request_context, activity_logger; cloudfront_origin, complete_after_app (AWS) (pure ASGI)
 ├── models/                  # SQLModel tables & DTOs, pagination
 ├── services/                # auth, users (RBAC policy), dashboards
 └── main.py                  # create_app(): middleware, error handlers, routers, telemetry
 alembic/                     # Migration environment & versions
-scripts/                     # prestart.sh, build-email-templates.sh, export-openapi.py
-tests/                       # api/, core/, db/, middleware/ (Testcontainers + real migrations)
+infra/aws/                   # Terraform for the AWS free-tier deployment
+scripts/                     # prestart.sh, build-email-templates.sh, export-openapi.py, build-lambda-zip.sh, lambda/run.sh
+tests/                       # api/, aws/, core/, db/, middleware/ (Testcontainers + real migrations)
 traefik/                     # dynamic.yml (prod routes), dynamic.local.yml (dev routes)
 docs/                        # Zensical docs, operations runbook, ADRs
 ```
@@ -95,6 +98,7 @@ See [docs/architecture.md](docs/architecture.md) for a deeper walkthrough.
 | **Security** | `argon2-cffi`, `PyJWT`, `SlowAPI`, `Bandit` | Password hashing, typed JWTs, rate limiting, and security linting. |
 | **Observability** | `Structlog`, `prometheus-fastapi-instrumentator`, `OpenTelemetry`, `Sentry` | Structured logs, metrics, distributed tracing, and error tracking. |
 | **Email** | `emails`, `Jinja2`, MJML | Templated transactional email. |
+| **AWS (optional)** | Lambda + Lambda Web Adapter, CloudFront, S3, SQS (`boto3`), EventBridge Scheduler, Terraform, Neon | Free-tier deployment of the API and the React app. |
 | **Testing** | `Pytest`, `pytest-asyncio`, `Testcontainers`, `Hypothesis`, `HTTPX`, Schemathesis | Async integration tests on real PostgreSQL, property-based tests, and API fuzzing. |
 | **Profiling** | `py-spy`, `Scalene` | CPU and memory profiling. |
 | **Developer Experience** | `uv`, `Ruff`, `Mypy`, `Prek`, `Zensical`, `debugpy` | Dependency management, lint/format, type checking, Git hooks, docs, and debugging. |
@@ -282,7 +286,7 @@ uv run bandit -c pyproject.toml -r app
 ```bash
 uv run pytest
 ```
-Docker must be running. The suite starts PostgreSQL 18 with Testcontainers, builds the schema by running **every Alembic migration**, fails on model/migration drift (`alembic check`), and enforces ≥ 90% branch coverage. Tests are grouped by feature under `tests/api`, `tests/core`, `tests/db` and `tests/middleware`.
+Docker must be running. The suite starts PostgreSQL 18 with Testcontainers, builds the schema by running **every Alembic migration**, fails on model/migration drift (`alembic check`), and enforces ≥ 90% branch coverage. Tests are grouped by feature under `tests/api`, `tests/aws`, `tests/core`, `tests/db` and `tests/middleware`.
 
 ### Updating the API Contract
 After changing routes or schemas, regenerate and commit `openapi.json`:
@@ -324,6 +328,8 @@ GitHub Actions workflows in [.github/workflows](.github/workflows):
 | **Security** | pip-audit (dependencies), TruffleHog (secrets), CodeQL (code), Trivy (image); also weekly |
 | **Release Image** | On `v*` tags: GHCR image with SBOM and provenance, cosign-signed |
 | **Documentation** | Builds and deploys the Zensical site (on `master`) |
+| **Deploy to AWS** | On `v*.*.*` tags on `master` (pushed or run manually): migrates Neon, updates both Lambda functions, smoke test |
+| **Infrastructure** | For `infra/` changes: `terraform fmt` and `validate`, Trivy misconfiguration scan |
 
 Dependabot keeps Python, GitHub Actions and Docker dependencies up to date. See [docs/deployment.md](docs/deployment.md) for the production checklist, TLS and releases, and [docs/operations.md](docs/operations.md) for backups, retention and incident handling.
 

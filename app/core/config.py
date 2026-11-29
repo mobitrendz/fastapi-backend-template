@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     ] = []
     # Host headers accepted by TrustedHostMiddleware. "*" disables the check.
     ALLOWED_HOSTS: Annotated[list[str] | str, BeforeValidator(parse_list)] = ["*"]
+    # Serverless (AWS Lambda): hold the end of each response until post-response
+    # work (audit row, background tasks) has finished, because the runtime
+    # freezes as soon as the response is complete.
+    DEFER_RESPONSE_UNTIL_COMPLETE: bool = False
+    # Behind CloudFront: reject requests without this X-Origin-Verify header and
+    # take the client IP from CloudFront-Viewer-Address. Unset = disabled.
+    ORIGIN_VERIFY_SECRET: str | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -124,6 +131,9 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str | None = None
     EMAILS_FROM_EMAIL: EmailStr | None = None
     EMAILS_FROM_NAME: str | None = None
+    # SQS queue URL. When set, emails are queued for the worker instead of being
+    # sent from the request's BackgroundTasks.
+    EMAIL_QUEUE_URL: str | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property

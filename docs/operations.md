@@ -26,6 +26,8 @@ docker compose exec -T db pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc > ba
 docker compose exec -T db pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists < backup-2026-01-01.dump
 ```
 
+On the AWS free-tier deployment the database is Neon: use its point-in-time restore, or create a branch to inspect an earlier state.
+
 Test restores regularly; an untested backup is not a backup.
 
 ## Migrations
@@ -42,6 +44,8 @@ Test restores regularly; an untested backup is not a backup.
 docker compose run --rm prestart python -m app.db.maintenance            # AUDIT_RETENTION_DAYS (default 90)
 docker compose run --rm prestart python -m app.db.maintenance --days 30
 ```
+
+On AWS, EventBridge Scheduler runs it daily by invoking the worker function with `{"job": "purge"}` (`purge_schedule` in Terraform). To run it now: `aws lambda invoke --function-name <name>-worker --payload '{"job":"purge"}' --cli-binary-format raw-in-base64-out out.json`.
 
 ## Security Operations
 

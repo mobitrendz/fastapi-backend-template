@@ -1,0 +1,38 @@
+name: Infrastructure
+
+on:
+  push:
+    branches: [master, stage, develop]
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+  pull_request:
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform fmt, validate & Trivy
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/aws
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.13"
+
+      - name: Format
+        run: terraform fmt -check -recursive
+
+      - name: Validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Misconfiguration scan (Trivy)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:0.69.0 config \
+            --exit-code 1 --severity HIGH,CRITICAL --ignorefile /src/.trivyignore /src
