@@ -1,0 +1,6 @@
+# Accepted for the free-tier demo deployment (docs/adr/0005).
+# AWS WAF costs at least $5/month; the API has its own rate limits and auth.
+AWS-0011
+# A customer managed KMS key costs $1/month. The bucket holds only the public
+# SPA build and uses SSE-S3 (AES-256).
+AWS-0132

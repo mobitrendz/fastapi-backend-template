@@ -15,7 +15,7 @@ graph TD
     API --> CRUD
     Services --> CRUD[CRUD Layer - app/crud]
     CRUD --> DB[(PostgreSQL 18)]
-    API -. BackgroundTasks .-> Email[app/core/email → SMTP / Mailpit]
+    API -. queue_email: BackgroundTasks or SQS .-> Email[app/core/email → SMTP / Mailpit]
 
     subgraph Core[Core Layer - app/core]
         Config[config]
@@ -57,6 +57,13 @@ For `422` responses, `detail` is the list of field errors. PostgreSQL cannot sto
 2. **TrustedHost / GZip / CORS** run when configured.
 3. **ActivityLoggerMiddleware** records one `user_activity` row *after* the response is sent. Probe, metrics and docs paths, and `OPTIONS` requests, are skipped.
 4. **Route + dependencies** authenticate the token (type, signature, `iss`/`aud`, `token_version`) and check the role.
+
+On AWS Lambda ([ADR 0005](adr/0005-serverless-free-tier-deployment.md)), two more run outermost:
+
+- **CloudFrontOriginMiddleware** (`ORIGIN_VERIFY_SECRET`) rejects requests without the secret `X-Origin-Verify` header with `403`, and sets the client IP from `CloudFront-Viewer-Address`.
+- **CompleteAfterAppMiddleware** (`DEFER_RESPONSE_UNTIL_COMPLETE`) holds the last body chunk until steps 3 and 4 have finished, because Lambda freezes once the response is complete.
+
+Endpoints send email with `app.core.email.queue_email`. It uses `BackgroundTasks` by default, or SQS when `EMAIL_QUEUE_URL` is set (a worker function, `app.aws.worker`, sends the message).
 
 All middleware is pure ASGI (no `BaseHTTPMiddleware`).
 

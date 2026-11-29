@@ -3,20 +3,28 @@
 Templates are authored in MJML (``app/email-templates/src``) and compiled to
 HTML (``app/email-templates/build``) with ``scripts/build-email-templates.sh``.
 
-``send_email`` is blocking (SMTP), so call it through FastAPI
-``BackgroundTasks`` (or a job queue), never directly from an async handler.
+``send_email`` is blocking (SMTP). Endpoints call ``queue_email`` instead: it
+uses FastAPI ``BackgroundTasks`` by default, or the SQS queue named by
+``EMAIL_QUEUE_URL`` (AWS Lambda), whose worker calls ``send_email``.
 """
 
+import json
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+import boto3
 import structlog
 from emails.message import Message
+from fastapi import BackgroundTasks
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
+
+if TYPE_CHECKING:
+    from types_boto3_sqs import SQSClient
 
 logger = structlog.get_logger(__name__)
 
@@ -109,3 +117,41 @@ def send_email(*, email_to: str, subject: str = "", html_content: str = "") -> N
 
     response = message.send(to=email_to, smtp=smtp_options)
     logger.info("Email sent", subject=subject, status_code=response.status_code)
+
+
+@lru_cache(maxsize=1)
+def _sqs_client() -> "SQSClient":
+    return boto3.client("sqs")
+
+
+def _enqueue(queue_url: str, body: str) -> None:
+    _sqs_client().send_message(QueueUrl=queue_url, MessageBody=body)
+
+
+async def queue_email(
+    background_tasks: BackgroundTasks,
+    *,
+    email_to: str,
+    subject: str,
+    html_content: str,
+) -> None:
+    """Send an email after the request, without blocking the event loop.
+
+    With ``EMAIL_QUEUE_URL`` set, the message goes to SQS (the worker sends it).
+    Otherwise it runs as a ``BackgroundTasks`` task. Failures are logged and
+    never raised, so the response (for example password recovery) does not
+    reveal whether an email was sent.
+    """
+    if not settings.EMAIL_QUEUE_URL:
+        background_tasks.add_task(
+            send_email, email_to=email_to, subject=subject, html_content=html_content
+        )
+        return
+
+    body = json.dumps(
+        {"email_to": email_to, "subject": subject, "html_content": html_content}
+    )
+    try:
+        await run_in_threadpool(_enqueue, settings.EMAIL_QUEUE_URL, body)
+    except Exception:
+        logger.exception("Email could not be queued", subject=subject)

@@ -62,8 +62,8 @@ async def send_test_email(
 ) -> Message:
     """Send a test email to verify SMTP settings (SUPER only)."""
     email_data = email_utils.generate_test_email(email_to=email_to)
-    background_tasks.add_task(
-        email_utils.send_email,
+    await email_utils.queue_email(
+        background_tasks,
         email_to=email_to,
         subject=email_data.subject,
         html_content=email_data.html_content,

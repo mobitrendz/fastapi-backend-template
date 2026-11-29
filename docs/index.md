@@ -27,6 +27,7 @@ Welcome to the **FastAPI Backend Template** documentation. This project is a pro
 *   **Local Reverse Proxy**: Traefik routes local services through stable `.test` domains.
 *   **Email Testing**: Integrated **Mailpit** for capturing and inspecting outgoing emails locally.
 *   **Automated Quality**: Fast linting, formatting, and type-checking powered by **Ruff**, **Mypy**, and **Prek**.
+*   **AWS Free-Tier Deployment (optional)**: Lambda, CloudFront, S3 and SQS with Neon for PostgreSQL. See [Deployment](deployment.md).
 *   **Modern Tooling**: Powered by [uv](https://astral.sh) for dependency management.
 *   **AI-Assisted Development**: One rule set (`AGENTS.md`) for all AI coding assistants.
 
@@ -42,17 +43,19 @@ fastapi-backend-template/
 │   │   └── v1/                    # API versioning
 │   │       ├── endpoints/         # Route handlers: login, users, todos, activities, dashboards
 │   │       └── router.py          # Main router merging all v1 endpoints
+│   ├── aws/                       # Lambda worker: queued emails and the audit purge
 │   ├── core/                      # Config, security (JWT), rate limiting, errors, email, logging, telemetry
 │   ├── crud/                      # Atomic DB operations (todo.py also filters ToDo visibility, ADR 0004)
 │   ├── db/                        # Engine/session, seed data, retention job
 │   ├── email-templates/           # MJML sources (src/) and compiled HTML (build/)
-│   ├── middleware/                # Request context (request ID, headers) and activity log
+│   ├── middleware/                # Request context, activity log; CloudFront origin check and response hold (AWS)
 │   ├── models/                    # SQLModel tables and DTOs (data transfer objects)
 │   ├── services/                  # Business logic and RBAC policy (auth, users, dashboards)
 │   └── main.py                    # FastAPI application initialization
 ├── docs/                          # Zensical documentation source (Markdown)
-├── scripts/                       # Prestart job, email template build, OpenAPI export
-├── tests/                         # Pytest suite: api/, core/, db/, middleware/
+├── infra/aws/                     # Terraform for the AWS free-tier deployment
+├── scripts/                       # Prestart job, email template build, OpenAPI export, Lambda package
+├── tests/                         # Pytest suite: api/, aws/, core/, db/, middleware/
 ├── traefik/                       # Traefik file-provider route configuration
 │
 │   # Project docs
