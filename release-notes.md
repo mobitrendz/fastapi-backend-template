@@ -16,6 +16,7 @@
 - CI: the pip-audit job exports a hashed requirements file; pip-audit 2.10 rejects `--disable-pip` without hashes.
 
 ### Changed
+- Docs: expanded the AWS first-time setup on the Deployment page into a step-by-step guide for readers new to AWS and Terraform, with troubleshooting and removal steps.
 - Docs: updated the README, Introduction, Tech Stack and Development pages for the AWS deployment, and corrected the README test count.
 - Endpoints send email through `app.core.email.queue_email` (`BackgroundTasks` by default, SQS when `EMAIL_QUEUE_URL` is set).
 - Docs: added Claude Code setup, project instructions, commands and secret protection to the AI-Driven Development page.
