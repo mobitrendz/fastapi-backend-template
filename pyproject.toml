@@ -44,7 +44,7 @@ lint = [
     "ruff>=0.15.5",   # Fast, all-in-one linter and formatter
     "mypy>=1.10.0",   # Static type checking
     "bandit>=1.8.3",   # Security-focused linting
-    "types-boto3[sqs]>=1.44.13",   # Type stubs for boto3 (SQS client)
+    "types-boto3[sqs]>=1.44.15",   # Type stubs for boto3 (SQS client)
 ]
 test = [
     "pytest>=9.0.2",
