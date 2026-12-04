@@ -7,64 +7,64 @@ requires-python = ">=3.12"
 dependencies = [
     # Web framework & data
     "fastapi[standard]>=0.135.2",
-    "sqlmodel>=0.0.37",
+    "sqlmodel>=0.0.50",
     "pydantic-settings>=2.13.1",
     "pydantic[email]>=2.12.5",
     "pydantic-extra-types>=2.11.1",
     "python-multipart>=0.0.22",
     "fastapi-pagination>=0.12.34",
     # Database
-    "alembic>=1.18.4",
+    "alembic>=1.20.1",
     "psycopg[binary]>=3.3.3",
     # Security
     "argon2-cffi>=25.1.0",
     "pyjwt>=2.12.1",
-    "slowapi>=0.1.9",
+    "slowapi>=0.1.10",
     # Email
-    "emails>=1.1.1",
-    "email-validator>=2.3.0",
+    "emails>=1.1.3",
+    "email-validator>=2.4.0",
     "jinja2>=3.1.6",
     # Observability
     "structlog>=25.1.0",
     "rich>=14.3.3",
     "prometheus-fastapi-instrumentator>=7.0.2",
     "sentry-sdk[fastapi]>=2.56.0",
-    "opentelemetry-api>=1.45.2",
+    "opentelemetry-api>=1.45.3",
     "opentelemetry-sdk>=1.45.2",
-    "opentelemetry-exporter-otlp-proto-http>=1.45.2",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.3",
     "opentelemetry-instrumentation-fastapi>=0.66b2",
     "opentelemetry-instrumentation-sqlalchemy>=0.66b2",
     "psutil>=7.2.2",
     # AWS (SQS email queue on Lambda)
-    "boto3>=1.44.13",
+    "boto3>=1.44.17",
 ]
 
 [dependency-groups]
 lint = [
-    "ruff>=0.15.5",   # Fast, all-in-one linter and formatter
-    "mypy>=1.10.0",   # Static type checking
+    "ruff>=0.17.6",   # Fast, all-in-one linter and formatter
+    "mypy>=2.4.1",   # Static type checking
     "bandit>=1.8.3",   # Security-focused linting
     "types-boto3[sqs]>=1.44.13",   # Type stubs for boto3 (SQS client)
 ]
 test = [
-    "pytest>=9.0.2",
+    "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
-    "pytest-asyncio>=1.3.0",
-    "httpx>=0.27.0",   # Required for testing FastAPI endpoints
-    "pytest-mock>=3.15.1",
-    "testcontainers>=4.14.2",
-    "hypothesis>=6.152.4",
+    "pytest-asyncio>=1.5.0",
+    "httpx>=0.29.0",   # Required for testing FastAPI endpoints
+    "pytest-mock>=3.17.0",
+    "testcontainers>=4.15.0",
+    "hypothesis>=6.170.27",
 ]
 
 dev = [
     { include-group = "lint" },
     { include-group = "test" },
-    "debugpy>=1.8.20",
+    "debugpy>=1.8.22",
     "prek",
-    "py-spy>=0.4.2",
-    "scalene>=2.2.1",
+    "py-spy>=0.4.4",
+    "scalene>=2.4.0",
     "types-psutil>=7.2.2.20260508",
-    "zensical>=0.0.34", # High-performance documentation generator (Rust-powered)
+    "zensical>=0.1.4", # High-performance documentation generator (Rust-powered)
 ]
 
 [tool.ruff]
