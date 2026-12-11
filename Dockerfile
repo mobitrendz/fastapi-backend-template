@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Stage 1: dependencies --------------------------------------------------
-FROM python:3.12-slim-trixie AS builder
+FROM python:3.13-slim-trixie AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.11.2 /uv /uvx /bin/
 
@@ -18,7 +18,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-install-project ${UV_SYNC_ARGS}
 
 # ---- Stage 2: runtime ---------------------------------------------------------
-FROM python:3.12-slim-trixie
+FROM python:3.13-slim-trixie
 
 ARG VERSION=0.3.0
 LABEL org.opencontainers.image.title="fastapi-backend-template" \
